@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Creative Tech Lab | AR Ping Pong & Spatial Tools</title>
+  <meta name="description" content="Interactive creative technology suite featuring AR Ping Pong, Projection Mapping, and Spatial Computing tools.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  
+  <!-- Google Fonts: JetBrains Mono & Fredoka -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Console Log Filter to suppress internal C++/WASM informational diagnostics -->
+  <script>
+    (function() {
+      const origLog = console.log;
+      const origWarn = console.warn;
+      const origInfo = console.info;
+
+      function shouldSuppress(msg) {
+        if (!msg) return false;
+        const str = typeof msg === 'string' ? msg : (msg.toString ? msg.toString() : '');
+        return str.includes('gl_context') ||
+               str.includes('hands_solution_simd') ||
+               str.includes('OpenGL error') ||
+               str.includes('WebGL context with major version') ||
+               str.includes('powerPreference');
+      }
+
+      console.log = function(...args) {
+        if (args.some(shouldSuppress)) return;
+        origLog.apply(console, args);
+      };
+      console.warn = function(...args) {
+        if (args.some(shouldSuppress)) return;
+        origWarn.apply(console, args);
+      };
+      console.info = function(...args) {
+        if (args.some(shouldSuppress)) return;
+        origInfo.apply(console, args);
+      };
+    })();
+  </script>
+
+  <!-- p5.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+
+  <!-- Official Google MediaPipe Hands & Camera Utils CDNs -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <style>
+    :root {
+      --bg-light: #f8fafc;
+      --panel-bg: rgba(255, 255, 255, 0.95);
+      --accent-cyan: #0284c7;
+      --accent-cyan-hover: #0369a1;
+      --accent-magenta: #e11d48;
+      --accent-green: #10b981;
+      --accent-amber: #f59e0b;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border-color: rgba(15, 23, 42, 0.1);
+      --card-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.06), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+      --font-display: 'Fredoka', cursive, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-light);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow-x: hidden;
+      padding: 0.75rem 0.5rem;
+    }
+
+    .lucide-icon {
+      width: 18px;
+      height: 18px;
+      stroke-width: 2.25px;
+      display: inline-block;
+      vertical-align: middle;
+    }
+
+    /* Tab Navigation Header Bar */
+    .lab-nav-header {
+      width: 640px;
+      max-width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.65rem;
+      padding: 0.25rem 0.2rem;
+    }
+
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 0.35rem;
+    }
+
+    .nav-tab-btn {
+      background: rgba(255, 255, 255, 0.8);
+      border: 1px solid var(--border-color);
+      padding: 0.35rem 0.75rem;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      transition: all 0.2s ease;
+      text-decoration: none;
+    }
+
+    .nav-tab-btn:hover {
+      color: var(--accent-cyan);
+      border-color: var(--accent-cyan);
+    }
+
+    .nav-tab-btn.active {
+      background: #ffffff;
+      color: var(--accent-cyan);
+      border-color: var(--accent-cyan);
+      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.12);
+    }
+
+    /* Landing / Home View */
+    #landing-screen {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      padding: 1.25rem 1rem;
+      overflow-y: auto;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    #landing-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .landing-card {
+      background: var(--panel-bg);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-color);
+      border-radius: 24px;
+      padding: 2rem;
+      max-width: 580px;
+      width: 100%;
+      box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.14);
+      text-align: center;
+    }
+
+    .badge-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: rgba(2, 132, 199, 0.08);
+      color: var(--accent-cyan);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 0.3rem 0.75rem;
+      border-radius: 999px;
+      margin-bottom: 0.75rem;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .game-logo {
+      font-family: var(--font-display);
+      font-size: 2.3rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: #0f172a;
+      margin-bottom: 0.35rem;
+      line-height: 1.15;
+    }
+
+    .landing-desc {
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      line-height: 1.5;
+      margin-bottom: 1.5rem;
+    }
+
+    /* Projects & Modules Grid on Landing Page */
+    .lab-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.85rem;
+      margin-bottom: 1.5rem;
+      text-align: left;
+    }
+
+    .lab-card {
+      background: #ffffff;
+      border: 2px solid var(--border-color);
+      border-radius: 16px;
+      padding: 1rem;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      position: relative;
+      transition: all 0.2s ease;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .lab-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.06);
+    }
+
+    .lab-card.active-project {
+      border-color: var(--accent-cyan);
+      background: rgba(2, 132, 199, 0.03);
+    }
+
+    .lab-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .lab-card-title {
+      font-family: var(--font-display);
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .status-pill {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 0.2rem 0.5rem;
+      border-radius: 999px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .status-pill.live {
+      background: rgba(16, 185, 129, 0.12);
+      color: var(--accent-green);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+    }
+
+    .status-pill.soon {
+      background: rgba(245, 158, 11, 0.12);
+      color: var(--accent-amber);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+    }
+
+    .lab-card-desc {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    /* Difficulty Selection inside Landing */
+    .section-title {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      margin-bottom: 0.6rem;
+      text-align: left;
+    }
+
+    .difficulty-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .diff-btn {
+      background: #ffffff;
+      border: 2px solid var(--border-color);
+      border-radius: 12px;
+      padding: 0.65rem 0.35rem;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.2rem;
+      transition: all 0.2s ease;
+    }
+
+    .diff-btn .diff-name {
+      font-family: var(--font-display);
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .diff-btn .diff-speed {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+
+    .diff-btn:hover {
+      border-color: var(--accent-cyan);
+    }
+
+    .diff-btn.active {
+      border-color: var(--accent-cyan);
+      background: rgba(2, 132, 199, 0.06);
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.2);
+    }
+
+    .diff-btn.active .diff-name {
+      color: var(--accent-cyan);
+    }
+
+    .start-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+      color: #ffffff;
+      font-family: var(--font-display);
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      padding: 0.85rem;
+      border-radius: 14px;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      box-shadow: 0 10px 20px -5px rgba(2, 132, 199, 0.4);
+      transition: all 0.2s ease;
+    }
+
+    .start-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* Modal for Coming Soon Projects */
+    #coming-soon-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.4);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 300;
+      padding: 1rem;
+      transition: opacity 0.25s ease, visibility 0.25s;
+    }
+
+    #coming-soon-modal.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      background: #ffffff;
+      border-radius: 20px;
+      padding: 2rem;
+      max-width: 440px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+      border: 1px solid var(--border-color);
+    }
+
+    .modal-icon-circle {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: rgba(245, 158, 11, 0.12);
+      color: var(--accent-amber);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 1rem auto;
+    }
+
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-bottom: 0.4rem;
+    }
+
+    .modal-desc {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin-bottom: 1.25rem;
+    }
+
+    .modal-close-btn {
+      background: #f1f5f9;
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 0.6rem 1.25rem;
+      border-radius: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .modal-close-btn:hover {
+      background: #e2e8f0;
+    }
+
+    /* Game Canvas Container */
+    #game-container {
+      position: relative;
+      width: 640px;
+      max-width: 100%;
+      aspect-ratio: 4/3;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 15px 30px -10px rgba(15, 23, 42, 0.14), 0 0 15px rgba(2, 132, 199, 0.08);
+      border: 1.5px solid var(--border-color);
+      background: #e2e8f0;
+      touch-action: none;
+    }
+
+    #defaultCanvas0 {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* Loading Overlay */
+    #loading-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(248, 250, 252, 0.96);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      transition: opacity 0.4s ease, visibility 0.4s;
+    }
+
+    #loading-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .spinner {
+      width: 42px;
+      height: 42px;
+      border: 4px solid rgba(2, 132, 199, 0.15);
+      border-top-color: var(--accent-cyan);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-bottom: 1rem;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .loading-text {
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+    }
+
+    .loading-subtext {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin-top: 0.3rem;
+    }
+
+    /* Controls Bar */
+    .controls-bar {
+      margin-top: 0.65rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 640px;
+      max-width: 100%;
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      padding: 0.65rem 1rem;
+      border-radius: 14px;
+      border: 1px solid var(--border-color);
+      box-shadow: var(--card-shadow);
+      font-size: 0.8rem;
+    }
+
+    .hud-stat {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .hud-stat .label {
+      font-size: 0.62rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .hud-stat .value {
+      font-family: var(--font-mono);
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 0.35rem;
+    }
+
+    .action-btn {
+      background: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.15);
+      color: #0f172a;
+      padding: 0.4rem 0.65rem;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
+      transition: all 0.15s ease;
+    }
+
+    .action-btn:active {
+      background: #f1f5f9;
+      transform: scale(0.96);
+    }
+
+    .instructions-card {
+      margin-top: 0.5rem;
+      width: 640px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-around;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      text-align: center;
+      padding: 0.25rem 0.4rem;
+    }
+
+    .instruction-item {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .key-badge {
+      background: rgba(15, 23, 42, 0.08);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      color: #0f172a;
+      font-size: 0.68rem;
+      font-weight: 700;
+      border: 1px solid rgba(15, 23, 42, 0.15);
+    }
+
+    @media (max-width: 600px) {
+      body {
+        padding: 0.5rem 0.25rem;
+        justify-content: flex-start;
+      }
+      .lab-nav-header {
+        margin-bottom: 0.4rem;
+      }
+      .lab-grid {
+        grid-template-columns: 1fr;
+      }
+      .controls-bar {
+        padding: 0.5rem 0.65rem;
+        gap: 0.25rem;
+      }
+      .hud-stat .value {
+        font-size: 0.85rem;
+      }
+      .action-btn {
+        padding: 0.35rem 0.5rem;
+        font-size: 0.7rem;
+      }
+      .action-btn span {
+        display: none;
+      }
+      #shield-stat-container {
+        display: none;
+      }
+      .instructions-card {
+        font-size: 0.68rem;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Dynamic Tab Navigation Header -->
+  <div class="lab-nav-header">
+    <div class="nav-brand" onclick="navigateToTab('home')">
+      <i data-lucide="sparkles" class="lucide-icon" style="color: var(--accent-cyan);"></i>
+      <span>Hand Play</span>
+    </div>
+    <div class="nav-tabs">
+      <a href="#/home" class="nav-tab-btn" id="tab-home" onclick="navigateToTab('home', event)">
+        <i data-lucide="home" class="lucide-icon"></i>
+        <span>Home</span>
+      </a>
+      <a href="#/pingpong" class="nav-tab-btn" id="tab-pingpong" onclick="navigateToTab('pingpong', event)">
+        <i data-lucide="gamepad-2" class="lucide-icon"></i>
+        <span>Ping Pong</span>
+      </a>
+      <a href="neon-marker.html" class="nav-tab-btn" id="tab-marker">
+        <i data-lucide="pen-tool" class="lucide-icon" style="color: var(--accent-cyan);"></i>
+        <span>Neon Marker</span>
+      </a>
+      <a href="#/projection-mapping" class="nav-tab-btn" id="tab-mapping" onclick="navigateToTab('projection-mapping', event)">
+        <i data-lucide="box" class="lucide-icon"></i>
+        <span>Wall Projector</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Landing Screen / Home View -->
+  <div id="landing-screen">
+    <div class="landing-card">
+      <div class="badge-tag">
+        <i data-lucide="zap" class="lucide-icon"></i>
+        <span>Camera Interactive Games</span>
+      </div>
+      <h2 class="game-logo">Hand Play Lab</h2>
+      <p class="landing-desc">
+        Fun, interactive games you control with your hands or markers in front of your camera. No controllers needed!
+      </p>
+
+      <!-- Projects Grid -->
+      <div class="section-title">Games & Tools</div>
+      <div class="lab-grid">
+        <div class="lab-card active-project" onclick="navigateToTab('pingpong')">
+          <div class="lab-card-header">
+            <span class="lab-card-title">
+              <i data-lucide="activity" class="lucide-icon" style="color: var(--accent-cyan);"></i>
+              Ping Pong
+            </span>
+            <span class="status-pill live">● Play Now</span>
+          </div>
+          <p class="lab-card-desc">Keep the glowing ball in the air using your hands as paddles, collect power-ups, and get a high score.</p>
+        </div>
+
+        <a href="neon-marker.html" class="lab-card active-project" style="text-decoration: none;">
+          <div class="lab-card-header">
+            <span class="lab-card-title">
+              <i data-lucide="pen-tool" class="lucide-icon" style="color: var(--accent-magenta);"></i>
+              Neon Marker
+            </span>
+            <span class="status-pill live">● Play Now</span>
+          </div>
+          <p class="lab-card-desc">Turn any large pen or marker into a glowing neon crayon on your TV or projector screen.</p>
+        </a>
+
+        <div class="lab-card" onclick="openComingSoonModal('Wall Projector Studio', 'Fit and project games and visuals directly onto any room wall or object.')">
+          <div class="lab-card-header">
+            <span class="lab-card-title">
+              <i data-lucide="box" class="lucide-icon" style="color: var(--accent-amber);"></i>
+              Wall Projector
+            </span>
+            <span class="status-pill soon">Coming Soon</span>
+          </div>
+          <p class="lab-card-desc">Fit and shape game visuals onto any room wall or surface with a projector.</p>
+        </div>
+
+        <div class="lab-card" onclick="openComingSoonModal('Magic Wave Particles', 'Move colorful glowing particles across the screen with your hand waves.')">
+          <div class="lab-card-header">
+            <span class="lab-card-title">
+              <i data-lucide="wind" class="lucide-icon" style="color: var(--accent-green);"></i>
+              Magic Waves
+            </span>
+            <span class="status-pill soon">Coming Soon</span>
+          </div>
+          <p class="lab-card-desc">Create glowing colorful particle waves that follow your hand movements.</p>
+        </div>
+      </div>
+
+      <!-- Ping Pong Quick Launch Config -->
+      <div class="section-title">Ping Pong Difficulty</div>
+      <div class="difficulty-grid">
+        <button class="diff-btn active" data-level="easy" onclick="selectDifficulty('easy')">
+          <span class="diff-name">EASY</span>
+          <span class="diff-speed">Normal Speed</span>
+        </button>
+        <button class="diff-btn" data-level="medium" onclick="selectDifficulty('medium')">
+          <span class="diff-name">MEDIUM</span>
+          <span class="diff-speed">+20% Speed</span>
+        </button>
+        <button class="diff-btn" data-level="hard" onclick="selectDifficulty('hard')">
+          <span class="diff-name">HARD</span>
+          <span class="diff-speed">Fast & Bouncy</span>
+        </button>
+      </div>
+
+      <button class="start-btn" onclick="startGameFromLanding()">
+        <span>Play Ping Pong</span>
+        <i data-lucide="play" class="lucide-icon"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Coming Soon Modal -->
+  <div id="coming-soon-modal" class="hidden">
+    <div class="modal-card">
+      <div class="modal-icon-circle">
+        <i data-lucide="clock" style="width: 28px; height: 28px; stroke-width: 2.5px;"></i>
+      </div>
+      <h3 class="modal-title" id="modal-title-text">Coming Soon</h3>
+      <p class="modal-desc" id="modal-desc-text">This game mode is currently being created.</p>
+      <button class="modal-close-btn" onclick="closeComingSoonModal()">Got it</button>
+    </div>
+  </div>
+
+  <!-- Game Canvas Container -->
+  <div id="game-container">
+    <!-- Overlay for initial camera loading -->
+    <div id="loading-overlay">
+      <div class="spinner"></div>
+      <div class="loading-text">STARTING CAMERA...</div>
+      <div class="loading-subtext">Setting up hand tracker</div>
+    </div>
+  </div>
+
+  <!-- Bottom Control & Score HUD -->
+  <div class="controls-bar">
+    <div class="hud-stat">
+      <span class="label">High</span>
+      <span class="value" id="high-score-display">0</span>
+    </div>
+    <div class="hud-stat">
+      <span class="label">Score</span>
+      <span class="value" id="live-bounces-display">0</span>
+    </div>
+    <div class="hud-stat" id="shield-stat-container">
+      <span class="label">Shield</span>
+      <span class="value" id="shield-display" style="color: #10b981;">ACTIVE</span>
+    </div>
+    <div class="hud-stat">
+      <span class="label">Mode</span>
+      <span class="value" id="mode-display" style="color: #0284c7;">EASY</span>
+    </div>
+    <div class="btn-group">
+      <button class="action-btn" id="pause-btn" onclick="togglePause()" title="Pause / Resume">
+        <i data-lucide="pause" class="lucide-icon" id="pause-icon"></i>
+        <span id="pause-text">Pause</span>
+      </button>
+      <button class="action-btn" id="audio-toggle-btn" onclick="toggleAudio()" title="Sound Toggle">
+        <i data-lucide="volume-2" class="lucide-icon" id="audio-icon"></i>
+        <span id="audio-text">Sound</span>
+      </button>
+      <button class="action-btn" id="home-btn" onclick="navigateToTab('home')" title="Menu">
+        <i data-lucide="home" class="lucide-icon"></i>
+        <span>Menu</span>
+      </button>
+      <button class="action-btn" id="reset-btn" onclick="manualReset()" title="Reset">
+        <i data-lucide="rotate-ccw" class="lucide-icon"></i>
+        <span>Reset</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="instructions-card">
+    <div class="instruction-item">
+      <i data-lucide="hand" class="lucide-icon"></i>
+      <span>Hold your hand up to the camera</span>
+    </div>
+    <div class="instruction-item">
+      <i data-lucide="circle-dot" class="lucide-icon"></i>
+      <span>Hit the ball with your hand or fingers</span>
+    </div>
+    <div class="instruction-item">
+      <span class="key-badge">Space</span>
+      <span>Reset / Start</span>
+    </div>
+  </div>
+
+  <!-- Dynamic Hash Routing & Modal Scripts -->
+  <script>
+    function navigateToTab(tabName, event) {
+      if (event) event.preventDefault();
+      window.location.hash = '/' + tabName;
+      syncRoute();
+    }
+
+    function syncRoute() {
+      const hash = window.location.hash || '#/home';
+      const cleanTab = hash.replace('#/', '') || 'home';
+
+      // Update Nav Tabs Active State
+      document.querySelectorAll('.nav-tab-btn').forEach(btn => btn.classList.remove('active'));
+      const activeBtn = document.getElementById('tab-' + (cleanTab === 'projection-mapping' ? 'mapping' : cleanTab));
+      if (activeBtn) activeBtn.classList.add('active');
+
+      const landing = document.getElementById('landing-screen');
+
+      if (cleanTab === 'home') {
+        if (typeof returnToHome === 'function') returnToHome();
+      } else if (cleanTab === 'pingpong') {
+        if (typeof startGameFromLanding === 'function' && (!window.isGameActive || window.gameOver)) {
+          startGameFromLanding();
+        } else if (landing) {
+          landing.classList.add('hidden');
+        }
+      } else if (cleanTab === 'projection-mapping') {
+        openComingSoonModal('Projection Mapping Studio', 'WebGL 4-corner homography perspective warper, polygon masking, and live multi-canvas projector routing.');
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function openComingSoonModal(title, desc) {
+      const modal = document.getElementById('coming-soon-modal');
+      const titleElem = document.getElementById('modal-title-text');
+      const descElem = document.getElementById('modal-desc-text');
+      if (titleElem) titleElem.innerText = title;
+      if (descElem) descElem.innerText = desc;
+      if (modal) modal.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeComingSoonModal() {
+      const modal = document.getElementById('coming-soon-modal');
+      if (modal) modal.classList.add('hidden');
+      if (window.location.hash === '#/projection-mapping') {
+        window.location.hash = '#/home';
+      }
+    }
+
+    window.addEventListener('hashchange', syncRoute);
+    window.addEventListener('DOMContentLoaded', () => {
+      syncRoute();
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
+
+  <script src="sketch.js"></script>
+</body>
+</html>

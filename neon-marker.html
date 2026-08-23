@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Smart Wall | Neon Marker & Camera Pen</title>
+  <meta name="description" content="Turn any large pen or marker into a glowing neon crayon on your TV or Projector screen using camera tracking.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+
+  <!-- Google Fonts: Fredoka & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Official Google MediaPipe Hands & Camera Utils CDNs -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <!-- p5.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --panel-bg: rgba(30, 41, 59, 0.85);
+      --accent-cyan: #00f0ff;
+      --accent-magenta: #ff0077;
+      --accent-green: #10b981;
+      --accent-amber: #f59e0b;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border-color: rgba(255, 255, 255, 0.12);
+      --font-display: 'Fredoka', cursive, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .lucide-icon {
+      width: 18px;
+      height: 18px;
+      stroke-width: 2.25px;
+      display: inline-block;
+      vertical-align: middle;
+    }
+
+    /* Main Drawing Canvas Container */
+    #canvas-container {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-dark);
+      cursor: crosshair;
+    }
+
+    #defaultCanvas0 {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* Top Floating Toolbar */
+    .top-toolbar {
+      position: absolute;
+      top: 1rem;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--panel-bg);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 0.5rem 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+      z-index: 100;
+      transition: opacity 0.3s ease;
+    }
+
+    .tool-group {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .divider {
+      width: 1px;
+      height: 24px;
+      background: var(--border-color);
+    }
+
+    .color-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .color-btn.active {
+      transform: scale(1.2);
+      border-color: #ffffff;
+      box-shadow: 0 0 12px currentColor;
+    }
+
+    .tool-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border-color);
+      color: #fff;
+      padding: 0.4rem 0.75rem;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      transition: all 0.2s ease;
+    }
+
+    .tool-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: var(--accent-cyan);
+    }
+
+    .tool-btn.active {
+      background: rgba(0, 240, 255, 0.2);
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+    }
+
+    /* Settings Side Drawer (Collapsible) */
+    .side-panel {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      width: 280px;
+      background: var(--panel-bg);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-color);
+      border-radius: 18px;
+      padding: 1.25rem;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+    }
+
+    .side-panel.collapsed {
+      transform: translateX(120%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 0.5rem;
+    }
+
+    .panel-title {
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .close-icon-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .setting-item {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .setting-label {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    select, input[type="range"] {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--border-color);
+      color: #ffffff;
+      padding: 0.4rem;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+
+    /* Video Monitor Preview Box */
+    .preview-box {
+      width: 100%;
+      aspect-ratio: 4/3;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #000;
+      border: 1px solid var(--border-color);
+      position: relative;
+      cursor: crosshair;
+    }
+
+    #camera-preview {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .preview-tag {
+      position: absolute;
+      bottom: 4px;
+      left: 4px;
+      font-size: 0.65rem;
+      background: rgba(0, 0, 0, 0.6);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: var(--text-muted);
+    }
+
+    .color-swatch-indicator {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      border: 1px solid #fff;
+      display: inline-block;
+      vertical-align: middle;
+      background-color: #ff0077;
+    }
+
+    /* Floating toggle settings button */
+    .toggle-settings-btn {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-color);
+      color: #fff;
+      padding: 0.5rem;
+      border-radius: 10px;
+      cursor: pointer;
+      z-index: 90;
+    }
+
+    @media (max-width: 600px) {
+      .top-toolbar {
+        width: 95%;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+      .side-panel {
+        width: 90%;
+        right: 5%;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Fullscreen Drawing Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Top Floating Controls Toolbar -->
+  <div class="top-toolbar">
+    <!-- Color Palette -->
+    <div class="tool-group">
+      <button class="color-btn active" style="background: #00f0ff; color: #00f0ff;" onclick="selectColor('#00f0ff', this)" title="Cyan (1)"></button>
+      <button class="color-btn" style="background: #ff0077; color: #ff0077;" onclick="selectColor('#ff0077', this)" title="Magenta (2)"></button>
+      <button class="color-btn" style="background: #10b981; color: #10b981;" onclick="selectColor('#10b981', this)" title="Lime (3)"></button>
+      <button class="color-btn" style="background: #f59e0b; color: #f59e0b;" onclick="selectColor('#f59e0b', this)" title="Gold (4)"></button>
+      <button class="color-btn" style="background: #ffffff; color: #ffffff;" onclick="selectColor('#ffffff', this)" title="White (5)"></button>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Actions -->
+    <div class="tool-group">
+      <button class="tool-btn" id="eraser-btn" onclick="handleEraserToggle()" title="Eraser (E)">
+        <i data-lucide="eraser" class="lucide-icon"></i>
+        <span>Eraser</span>
+      </button>
+      <button class="tool-btn" onclick="clearCanvasStrokes()" title="Clear (C)">
+        <i data-lucide="trash-2" class="lucide-icon"></i>
+        <span>Clear</span>
+      </button>
+      <button class="tool-btn" onclick="startCalibration()" title="4-Point Calibration (Space)">
+        <i data-lucide="crosshair" class="lucide-icon" style="color: var(--accent-cyan);"></i>
+        <span>Calibrate</span>
+      </button>
+      <button class="tool-btn" onclick="toggleFullscreenMode()" title="Fullscreen (F)">
+        <i data-lucide="maximize" class="lucide-icon"></i>
+      </button>
+      <a href="index.html#/home" class="tool-btn" title="Back to Home">
+        <i data-lucide="home" class="lucide-icon"></i>
+      </a>
+    </div>
+  </div>
+
+  <!-- Toggle Settings Drawer Button -->
+  <button class="toggle-settings-btn" onclick="toggleSidePanel()" title="Camera & Tracking Settings">
+    <i data-lucide="settings" class="lucide-icon"></i>
+  </button>
+
+  <!-- Side Settings & Live Monitor Panel -->
+  <div class="side-panel" id="side-panel">
+    <div class="panel-header">
+      <span class="panel-title">
+        <i data-lucide="camera" class="lucide-icon" style="color: var(--accent-cyan);"></i>
+        Camera & Tracker
+      </span>
+      <button class="close-icon-btn" onclick="toggleSidePanel()">
+        <i data-lucide="x" class="lucide-icon"></i>
+      </button>
+    </div>
+
+    <!-- Camera Input Selector -->
+    <div class="setting-item">
+      <span class="setting-label">Video Camera Source</span>
+      <select id="camera-select" onchange="switchCamera(this.value)">
+        <option>Loading cameras...</option>
+      </select>
+    </div>
+
+    <!-- Live Vision Monitor with Visual Tracking Reticle -->
+    <div class="setting-item">
+      <span class="setting-label">Live Camera & Tracking Monitor</span>
+      <div class="preview-box">
+        <canvas id="monitor-canvas" width="240" height="180" style="width: 100%; height: 100%; border-radius: 8px; display: block;"></canvas>
+        <span class="preview-tag">● Live AI Lock-On</span>
+      </div>
+    </div>
+
+    <!-- Color Match Threshold Slider -->
+    <div class="setting-item">
+      <div class="setting-label">
+        <span>Color Sensitivity</span>
+        <span id="tol-val">45</span>
+      </div>
+      <input type="range" min="15" max="90" value="45" oninput="colorTolerance = parseInt(this.value); document.getElementById('tol-val').innerText = this.value;">
+    </div>
+
+    <!-- Touch Proximity Slider -->
+    <div class="setting-item">
+      <div class="setting-label">
+        <span>Touch Proximity Size</span>
+        <span id="prox-val">18</span>
+      </div>
+      <input type="range" min="8" max="40" value="18" oninput="proximityThreshold = parseInt(this.value); document.getElementById('prox-val').innerText = this.value;">
+    </div>
+
+    <!-- Brush Size -->
+    <div class="setting-item">
+      <div class="setting-label">
+        <span>Brush Thickness</span>
+        <span id="brush-val">10px</span>
+      </div>
+      <input type="range" min="4" max="30" value="10" oninput="brushSize = parseInt(this.value); document.getElementById('brush-val').innerText = this.value + 'px';">
+    </div>
+  </div>
+
+  <script>
+    function selectColor(hex, btn) {
+      document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.getElementById('eraser-btn').classList.remove('active');
+      setNeonColor(hex);
+    }
+
+    function handleEraserToggle() {
+      let btn = document.getElementById('eraser-btn');
+      btn.classList.toggle('active');
+      toggleEraser();
+    }
+
+    function toggleSidePanel() {
+      let panel = document.getElementById('side-panel');
+      panel.classList.toggle('collapsed');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
+
+  <!-- Vision Engine Script -->
+  <script src="neon-marker.js"></script>
+</body>
+</html>
