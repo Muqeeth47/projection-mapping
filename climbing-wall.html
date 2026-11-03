@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Climbing Wall | Hand Play Lab</title>
+  <meta name="description" content="Virtual climbing holds projected on your wall. Reach for them to complete routes.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+
+  <style>
+    :root {
+      --bg-dark: #0b0b14;
+      --panel-bg: rgba(20, 20, 40, 0.88);
+      --accent: #22d3ee;
+      --accent-green: #4ade80;
+      --accent-yellow: #facc15;
+      --accent-red: #f87171;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border-color: rgba(255,255,255,0.1);
+      --font-display: 'Fredoka', cursive, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background: var(--bg-dark); color: var(--text-main);
+      font-family: var(--font-mono); width: 100vw; height: 100vh;
+      overflow: hidden; display: flex; flex-direction: column;
+    }
+
+    #canvas-container { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #defaultCanvas0 { display: block; width: 100% !important; height: 100% !important; }
+
+    .top-toolbar {
+      position: absolute; top: 1rem; left: 50%; transform: translateX(-50%);
+      background: var(--panel-bg); backdrop-filter: blur(16px);
+      border: 1px solid var(--border-color); border-radius: 16px;
+      padding: 0.5rem 0.85rem; display: flex; align-items: center; gap: 0.75rem;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5); z-index: 100;
+    }
+
+    .tool-group { display: flex; align-items: center; gap: 0.4rem; }
+    .divider { width: 1px; height: 24px; background: var(--border-color); }
+    .lucide-icon { width: 18px; height: 18px; stroke-width: 2.25px; display: inline-block; vertical-align: middle; }
+
+    .tool-btn {
+      background: rgba(255,255,255,0.06); border: 1px solid var(--border-color);
+      color: #fff; padding: 0.4rem 0.75rem; border-radius: 8px;
+      font-family: var(--font-mono); font-size: 0.78rem; font-weight: 600;
+      cursor: pointer; display: flex; align-items: center; gap: 0.35rem;
+      transition: all 0.2s ease; text-decoration: none;
+    }
+    .tool-btn:hover { background: rgba(255,255,255,0.14); border-color: var(--accent); }
+    .tool-btn.active { background: rgba(34,211,238,0.15); border-color: var(--accent); color: var(--accent); }
+
+    .status-badge {
+      position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%);
+      background: var(--panel-bg); backdrop-filter: blur(12px);
+      border: 1px solid var(--border-color); border-radius: 12px;
+      padding: 0.4rem 1rem; font-size: 0.75rem; color: var(--text-muted);
+      z-index: 100; display: flex; align-items: center; gap: 0.75rem;
+    }
+
+    @media (max-width: 600px) {
+      .top-toolbar { width: 95%; flex-wrap: wrap; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="top-toolbar">
+    <div class="tool-group">
+      <button class="tool-btn active" onclick="setDifficulty('easy')" id="diff-easy" title="Easy — large holds, short route">
+        <span>Easy</span>
+      </button>
+      <button class="tool-btn" onclick="setDifficulty('medium')" id="diff-medium" title="Medium — smaller holds, longer route">
+        <span>Medium</span>
+      </button>
+      <button class="tool-btn" onclick="setDifficulty('hard')" id="diff-hard" title="Hard — tiny holds, long route">
+        <span>Hard</span>
+      </button>
+    </div>
+    <div class="divider"></div>
+    <div class="tool-group">
+      <button class="tool-btn" onclick="newRoute()" id="new-route-btn" title="Generate New Route (N)">
+        <i data-lucide="shuffle" class="lucide-icon"></i>
+        <span>New Route</span>
+      </button>
+      <button class="tool-btn" onclick="toggleTimer()" id="timer-btn" title="Toggle Timer (T)">
+        <i data-lucide="timer" class="lucide-icon"></i>
+        <span>Timer</span>
+      </button>
+      <button class="tool-btn" onclick="toggleFullscreen()" title="Fullscreen (F)">
+        <i data-lucide="maximize" class="lucide-icon"></i>
+      </button>
+      <a href="index.html#/home" class="tool-btn" title="Back to Home">
+        <i data-lucide="home" class="lucide-icon"></i>
+      </a>
+    </div>
+  </div>
+
+  <div class="status-badge">
+    <span id="holds-grabbed">0 / 0 holds</span>
+    <span>|</span>
+    <span id="timer-display">0.0s</span>
+    <span>|</span>
+    <span id="completion-pct">0%</span>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => { if (window.lucide) lucide.createIcons(); });
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    }
+    window.toggleFullscreen = toggleFullscreen;
+  </script>
+  <script src="climbing-wall.js"></script>
+</body>
+</html>

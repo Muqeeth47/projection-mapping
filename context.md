@@ -1,6 +1,6 @@
 # Hand Play Lab — Architecture & Module Context Documentation
 
-This repository contains 7 modular interactive camera-driven games and spatial computing tools running completely client-side in the browser at 60 FPS. All modules use **Google MediaPipe Hands** for hand tracking and **Web Audio API** for synthesized sound — no external assets or server dependencies.
+This repository contains 14 modular interactive camera-driven games and spatial computing tools running completely client-side in the browser at 60 FPS. All modules use **Google MediaPipe Hands** for hand tracking and **Web Audio API** for synthesized sound — no external assets or server dependencies.
 
 Inspired by TikTok/YouTube creator **@buildwbrendan** and his interactive projection mapping projects.
 
@@ -11,9 +11,9 @@ Inspired by TikTok/YouTube creator **@buildwbrendan** and his interactive projec
 ### Design & Layout:
 - **Light theme** — soft gray background (`#f5f7fb`), white frosted-glass nav bar, white cards with subtle shadows.
 - **Animated particle canvas** — 80 floating particles with connection lines drawn between nearby particles (< 120px), rendered on a full-screen `<canvas>` behind all content.
-- **Top navigation** — fixed glassmorphism bar with links to all 7 modules. Teal/purple gradient brand icon.
+- **Top navigation** — fixed glassmorphism bar with links to all 14 modules. Teal/purple gradient brand icon.
 - **Hero section** — gradient text title (dark slate → teal → purple), badge, and subtitle.
-- **Project grid** — 7 cards in a responsive 3-column grid (2-col on tablet, 1-col on mobile). Each card has:
+- **Project grid** — 14 cards in a responsive 3-column grid (2-col on tablet, 1-col on mobile). Each card has:
   - Unique accent color via CSS custom properties (`--card-glow`, `--card-border-hover`, `--card-shadow-color`)
   - Mouse-following radial glow effect (tracks `--glow-x`, `--glow-y` on mousemove)
   - Staggered `fadeUp` entrance animations (0.1s–0.4s delays)
@@ -180,26 +180,145 @@ Inspired by @buildwbrendan's "How I Made a Light Switch." A virtual light switch
 
 ---
 
+## 🪟 8. Module: Virtual Window (Scenic Views with Curtains)
+**Route / File:** [`virtual-window.html`](virtual-window.html) • [`virtual-window.js`](virtual-window.js)
+
+Inspired by @buildwbrendan's projection window. A window frame on your wall reveals dynamic outdoor scenes you can cycle through.
+
+### How It Works:
+- **Window Frame:** Rendered with cross dividers, sill, and animated curtains with fold details.
+- **4 Scenes:** Rain City (buildings with lit windows, diagonal raindrops, glass streaks), Beach (sunset gradient, sun, waves, palm trees, birds), Space (nebula clouds, twinkling stars, shooting stars, earth arc), Snow (hills, snow-covered trees, drifting snowflakes).
+- **Hand Interaction:** Wipe the glass in rain scene, swipe left/right to change scene, pinch to toggle curtains.
+- **Audio:** Transition sound on scene change, curtain rustle on toggle.
+- **Keyboard:** 1-4 for scenes, C for curtains.
+
+---
+
+## 🌦️ 9. Module: Wall Weather (Immersive Weather Projection)
+**Route / File:** [`wall-weather.html`](wall-weather.html) • [`wall-weather.js`](wall-weather.js)
+
+Project weather onto your wall. 5 atmospheric modes with full particle systems and ambient audio.
+
+### How It Works:
+- **Rain:** 300 diagonal raindrops with puddle ripples, gray sky, clouds.
+- **Thunder:** Rain + forked lightning bolts with white flash, thunder crack sound.
+- **Snow:** 250 snowflakes with drift/wobble, accumulation bar at bottom.
+- **Sunny:** Blue sky, animated sun with rays, clouds, dust motes, lens flare, bird chirps.
+- **Aurora:** Starfield with 5 animated aurora ribbons, tree silhouettes.
+- **Hand Repulsion:** Moving your hand pushes rain/snow particles away.
+- **Swipe Detection:** Swipe up/down to cycle through weather modes.
+- **Audio:** Ambient loops per weather type.
+
+---
+
+## 🔥 10. Module: Fireplace (Cozy Projected Fireplace)
+**Route / File:** [`fireplace.html`](fireplace.html) • [`fireplace.js`](fireplace.js)
+
+A brick fireplace with realistic fire you can control with your hands.
+
+### How It Works:
+- **Fire Particles:** Up to 600 particles following a yellow→orange→red lifecycle.
+- **Logs & Embers:** 2-5 logs with ember particles rising, smoke particles drifting.
+- **Ambient Glow:** Wall glow with noise-driven flicker simulating real firelight.
+- **Hand Controls:** Hand height → flame intensity. Pinch → add log. Wave → blow flames.
+- **Flame Levels:** Low, Medium, High intensity via toolbar.
+- **Audio:** Crackling (filtered noise bursts), pop sounds, log thud on add.
+
+---
+
+## 📚 11. Module: Projected Shelf (Interactive Physics Shelf)
+**Route / File:** [`projected-shelf.html`](projected-shelf.html) • [`projected-shelf.js`](projected-shelf.js)
+
+Project shelves onto your wall and interact with objects using hand gestures.
+
+### How It Works:
+- **Shelves:** 4 shelves with 12 physics objects (books, trophies, plants, picture frames, clock, vases).
+- **Physics Engine:** Gravity, friction, bounce, object-to-object collision resolution.
+- **Hand Interaction:** Pinch to grab objects, drag them around, throw with velocity transfer. Objects land on shelves realistically.
+- **Visual Styles:** 3 themes (Modern, Rustic, Neon) changing shelf and object appearance.
+- **Audio:** Thud on landing, clink on object collision, whoosh on throw.
+
+---
+
+## 🎨 12. Module: Wall Graffiti (Spray Paint Your Wall)
+**Route / File:** [`wall-graffiti.html`](wall-graffiti.html) • [`wall-graffiti.js`](wall-graffiti.js)
+
+Spray paint graffiti onto a procedural brick wall using hand gestures.
+
+### How It Works:
+- **Brick Wall:** Procedurally generated brick texture fills the canvas.
+- **Fist Detection:** Fingertips below MCPs = fist = spray mode. Gaussian spray spread pattern.
+- **Paint Drips:** Heavy spray areas accumulate drips that run downward.
+- **Shake Detection:** X-direction velocity reversals trigger color switch with rattle sound.
+- **Stencils:** 4 stencil shapes (star, circle, arrow, heart) that can be placed on the wall.
+- **Offscreen Buffer:** Paint layer rendered to separate graphics buffer for clean compositing.
+- **Audio:** Spray hiss while painting, rattle sound on shake.
+
+---
+
+## 🧗 13. Module: Climbing Wall (Virtual Rock Climbing)
+**Route / File:** [`climbing-wall.html`](climbing-wall.html) • [`climbing-wall.js`](climbing-wall.js)
+
+A virtual climbing wall projected onto your wall with procedurally generated routes.
+
+### How It Works:
+- **Route Generation:** Procedural algorithm creates routes with 12 (Easy), 16 (Medium), or 20 (Hard) holds.
+- **Hold Types:** 3 types — jug (large, easy grip), crimp (small, precise), sloper (angled, tricky).
+- **Sequential Grab:** Holds must be grabbed in order. Next 3 holds pulse to guide the climber.
+- **Timer:** Tracks ascent time from first grab to route completion.
+- **Celebration:** Particle burst and fanfare audio on completion.
+- **Pre-rendered Texture:** Wall texture computed once to a graphics buffer for performance.
+
+---
+
+## 🌊 14. Module: Reactive Wallpaper (Living Hand-Reactive Patterns)
+**Route / File:** [`reactive-wallpaper.html`](reactive-wallpaper.html) • [`reactive-wallpaper.js`](reactive-wallpaper.js)
+
+Generative art patterns that react to your hand movements, projected as living wallpaper.
+
+### How It Works:
+- **4 Patterns:** Sine Waves (flowing wave field), Geometric (hexagonal tessellation), Organic (Perlin noise blobs), Galaxy (spiral particle system).
+- **HSB Color Mode:** All patterns use HSB for smooth hue cycling.
+- **Hand Distortion:** Open palm creates ripple effects, fist compresses the pattern around your hand.
+- **Speed Toggle:** Switch between normal and fast pattern speeds.
+- **Audio:** Ambient drone oscillator that shifts with pattern changes.
+
+---
+
 ## 📁 Repository Structure & Routing
 
 ```
 pingpong/
-├── index.html            # Main Lab Hub & AR Ping Pong Game (/#/home, /#/pingpong)
-├── sketch.js             # Ping Pong Engine (MediaPipe Hands + Web Audio)
-├── neon-marker.html      # Smart Wall Neon Marker Studio
-├── neon-marker.js        # Color Segmentation, Homography DLT Math, & Neon Engine
-├── shadow-play.html      # Shadow Play — Hand Shadow Physics
-├── shadow-play.js        # Convex Hull, 2D Physics, Hand-Object Collision
-├── portal.html           # Portal — Pinch-to-Open Dimensional Portals
-├── portal.js             # Pinch Detection, Inner Scenes, Swirl Particles
-├── brick-breaker.html    # Brick Breaker — Hand-Controlled Paddle Game
-├── brick-breaker.js      # Ball Physics, Brick Grid, Power-Ups, Levels
-├── light-switch.html     # Light Switch — Flick the Light On/Off
-├── light-switch.js       # Swipe Detection, Room Scene Rendering, Light Transition
-├── hand-drums.html       # Hand Drums — Virtual Beat Pad
-├── hand-drums.js         # Fingertip Hit Detection, Web Audio Percussion Synth
-├── camera-stream.html    # Mobile Camera Streamer
-├── favicon.svg           # Project SVG Favicon
-├── vercel.json           # Vercel Deployment Configuration
-└── context.md            # Modular Architecture & Game Context
+├── index.html              # Main Lab Hub & AR Ping Pong Game (/#/home, /#/pingpong)
+├── sketch.js               # Ping Pong Engine (MediaPipe Hands + Web Audio)
+├── neon-marker.html        # Smart Wall Neon Marker Studio
+├── neon-marker.js          # Color Segmentation, Homography DLT Math, & Neon Engine
+├── shadow-play.html        # Shadow Play — Hand Shadow Physics
+├── shadow-play.js          # Convex Hull, 2D Physics, Hand-Object Collision
+├── portal.html             # Portal — Pinch-to-Open Dimensional Portals
+├── portal.js               # Pinch Detection, Inner Scenes, Swirl Particles
+├── brick-breaker.html      # Brick Breaker — Hand-Controlled Paddle Game
+├── brick-breaker.js        # Ball Physics, Brick Grid, Power-Ups, Levels
+├── light-switch.html       # Light Switch — Flick the Light On/Off
+├── light-switch.js         # Swipe Detection, Room Scene Rendering, Light Transition
+├── hand-drums.html         # Hand Drums — Virtual Beat Pad
+├── hand-drums.js           # Fingertip Hit Detection, Web Audio Percussion Synth
+├── virtual-window.html     # Virtual Window — Scenic Views with Curtains
+├── virtual-window.js       # Scene Rendering, Curtain Animation, Glass Wipe
+├── wall-weather.html       # Wall Weather — Immersive Weather Projection
+├── wall-weather.js         # 5 Weather Modes, Particle Systems, Ambient Audio
+├── fireplace.html          # Fireplace — Cozy Projected Fire
+├── fireplace.js            # Fire Particles, Logs, Embers, Crackling Audio
+├── projected-shelf.html    # Projected Shelf — Interactive Physics Shelf
+├── projected-shelf.js      # 2D Physics, Grab/Throw, Object Collision
+├── wall-graffiti.html      # Wall Graffiti — Spray Paint Art
+├── wall-graffiti.js        # Fist Detection, Spray Paint, Stencils, Drips
+├── climbing-wall.html      # Climbing Wall — Virtual Rock Climbing
+├── climbing-wall.js        # Route Generation, Sequential Grab, Timer
+├── reactive-wallpaper.html # Reactive Wallpaper — Living Patterns
+├── reactive-wallpaper.js   # Generative Patterns, Hand Distortion, HSB Color
+├── camera-stream.html      # Mobile Camera Streamer
+├── favicon.svg             # Project SVG Favicon
+├── vercel.json             # Vercel Deployment Configuration
+└── context.md              # Modular Architecture & Game Context
 ```

@@ -194,6 +194,13 @@
     .project-card:nth-child(5) { animation-delay: 0.3s; }
     .project-card:nth-child(6) { animation-delay: 0.35s; }
     .project-card:nth-child(7) { animation-delay: 0.4s; }
+    .project-card:nth-child(8) { animation-delay: 0.45s; }
+    .project-card:nth-child(9) { animation-delay: 0.5s; }
+    .project-card:nth-child(10) { animation-delay: 0.55s; }
+    .project-card:nth-child(11) { animation-delay: 0.6s; }
+    .project-card:nth-child(12) { animation-delay: 0.65s; }
+    .project-card:nth-child(13) { animation-delay: 0.7s; }
+    .project-card:nth-child(14) { animation-delay: 0.75s; }
 
     .project-card::before {
       content: ''; position: absolute; inset: 0; border-radius: 16px;
@@ -499,6 +506,27 @@
       <a href="hand-drums.html" class="nav-link" id="tab-drums">
         <i data-lucide="music" class="lucide-icon"></i><span>Drums</span>
       </a>
+      <a href="virtual-window.html" class="nav-link" id="tab-window">
+        <i data-lucide="app-window" class="lucide-icon"></i><span>Window</span>
+      </a>
+      <a href="wall-weather.html" class="nav-link" id="tab-weather">
+        <i data-lucide="cloud-rain" class="lucide-icon"></i><span>Weather</span>
+      </a>
+      <a href="fireplace.html" class="nav-link" id="tab-fire">
+        <i data-lucide="flame" class="lucide-icon"></i><span>Fire</span>
+      </a>
+      <a href="projected-shelf.html" class="nav-link" id="tab-shelf">
+        <i data-lucide="book-open" class="lucide-icon"></i><span>Shelf</span>
+      </a>
+      <a href="wall-graffiti.html" class="nav-link" id="tab-graffiti">
+        <i data-lucide="spray-can" class="lucide-icon"></i><span>Graffiti</span>
+      </a>
+      <a href="climbing-wall.html" class="nav-link" id="tab-climb">
+        <i data-lucide="mountain" class="lucide-icon"></i><span>Climb</span>
+      </a>
+      <a href="reactive-wallpaper.html" class="nav-link" id="tab-wallpaper">
+        <i data-lucide="waves" class="lucide-icon"></i><span>Wallpaper</span>
+      </a>
     </div>
   </nav>
 
@@ -674,6 +702,160 @@
           <div class="card-footer">
             <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
             <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('handdrums')">About</button>
+          </div>
+        </a>
+
+        <!-- Virtual Window -->
+        <a href="virtual-window.html" class="project-card"
+          style="--card-glow: rgba(56,189,248,0.12); --card-border-hover: rgba(56,189,248,0.3); --card-shadow-color: rgba(56,189,248,0.1);">
+          <div class="card-icon-row">
+            <div class="card-icon" style="background: linear-gradient(135deg, rgba(56,189,248,0.15), rgba(56,189,248,0.05));">
+              <i data-lucide="app-window" style="width:22px;height:22px;color:#38bdf8;"></i>
+            </div>
+            <div class="card-live-dot"></div>
+          </div>
+          <div class="card-title">Virtual Window</div>
+          <p class="card-desc">Project a window onto a blank wall. See rainy cities, sunset beaches, deep space, or winter wonderlands outside.</p>
+          <div class="card-tags">
+            <span class="card-tag">4 Scenes</span>
+            <span class="card-tag">Curtains</span>
+            <span class="card-tag">Glass Wipe</span>
+          </div>
+          <div class="card-footer">
+            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
+            <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('virtualwindow')">About</button>
+          </div>
+        </a>
+
+        <!-- Wall Weather -->
+        <a href="wall-weather.html" class="project-card"
+          style="--card-glow: rgba(96,165,250,0.12); --card-border-hover: rgba(96,165,250,0.3); --card-shadow-color: rgba(96,165,250,0.1);">
+          <div class="card-icon-row">
+            <div class="card-icon" style="background: linear-gradient(135deg, rgba(96,165,250,0.15), rgba(96,165,250,0.05));">
+              <i data-lucide="cloud-rain" style="width:22px;height:22px;color:#60a5fa;"></i>
+            </div>
+            <div class="card-live-dot"></div>
+          </div>
+          <div class="card-title">Wall Weather</div>
+          <p class="card-desc">Your wall comes alive with weather. Rain streams down, lightning strikes, snow accumulates, auroras dance.</p>
+          <div class="card-tags">
+            <span class="card-tag">5 Modes</span>
+            <span class="card-tag">Lightning</span>
+            <span class="card-tag">Aurora</span>
+          </div>
+          <div class="card-footer">
+            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
+            <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('wallweather')">About</button>
+          </div>
+        </a>
+
+        <!-- Fireplace -->
+        <a href="fireplace.html" class="project-card"
+          style="--card-glow: rgba(251,146,60,0.12); --card-border-hover: rgba(251,146,60,0.3); --card-shadow-color: rgba(251,146,60,0.1);">
+          <div class="card-icon-row">
+            <div class="card-icon" style="background: linear-gradient(135deg, rgba(251,146,60,0.15), rgba(251,146,60,0.05));">
+              <i data-lucide="flame" style="width:22px;height:22px;color:#fb923c;"></i>
+            </div>
+            <div class="card-live-dot"></div>
+          </div>
+          <div class="card-title">Fireplace</div>
+          <p class="card-desc">A crackling fireplace on your wall. Raise your hand to grow the flames, pinch to toss in a log. Ambient warmth glow.</p>
+          <div class="card-tags">
+            <span class="card-tag">Fire Particles</span>
+            <span class="card-tag">Logs</span>
+            <span class="card-tag">Ambient Glow</span>
+          </div>
+          <div class="card-footer">
+            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
+            <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('fireplace')">About</button>
+          </div>
+        </a>
+
+        <!-- Projected Shelf -->
+        <a href="projected-shelf.html" class="project-card"
+          style="--card-glow: rgba(168,85,247,0.12); --card-border-hover: rgba(168,85,247,0.3); --card-shadow-color: rgba(168,85,247,0.1);">
+          <div class="card-icon-row">
+            <div class="card-icon" style="background: linear-gradient(135deg, rgba(168,85,247,0.15), rgba(168,85,247,0.05));">
+              <i data-lucide="book-open" style="width:22px;height:22px;color:#a855f7;"></i>
+            </div>
+            <div class="card-live-dot"></div>
+          </div>
+          <div class="card-title">Projected Shelf</div>
+          <p class="card-desc">Project shelves with objects onto a bare wall. Grab books, trophies, and vases. Rearrange or knock them off.</p>
+          <div class="card-tags">
+            <span class="card-tag">Grab Physics</span>
+            <span class="card-tag">12 Objects</span>
+            <span class="card-tag">3 Styles</span>
+          </div>
+          <div class="card-footer">
+            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
+            <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('projectedshelf')">About</button>
+          </div>
+        </a>
+
+        <!-- Wall Graffiti -->
+        <a href="wall-graffiti.html" class="project-card"
+          style="--card-glow: rgba(239,68,68,0.12); --card-border-hover: rgba(239,68,68,0.3); --card-shadow-color: rgba(239,68,68,0.1);">
+          <div class="card-icon-row">
+            <div class="card-icon" style="background: linear-gradient(135deg, rgba(239,68,68,0.15), rgba(239,68,68,0.05));">
+              <i data-lucide="spray-can" style="width:22px;height:22px;color:#ef4444;"></i>
+            </div>
+            <div class="card-live-dot"></div>
+          </div>
+          <div class="card-title">Wall Graffiti</div>
+          <p class="card-desc">Your hand becomes a spray can. Paint on your wall with stencils, drips, and layered colors. Shake to rattle the can.</p>
+          <div class="card-tags">
+            <span class="card-tag">Spray Paint</span>
+            <span class="card-tag">Stencils</span>
+            <span class="card-tag">Drips</span>
+          </div>
+          <div class="card-footer">
+            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
+            <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('wallgraffiti')">About</button>
+          </div>
+        </a>
+
+        <!-- Climbing Wall -->
+        <a href="climbing-wall.html" class="project-card"
+          style="--card-glow: rgba(16,185,129,0.12); --card-border-hover: rgba(16,185,129,0.3); --card-shadow-color: rgba(16,185,129,0.1);">
+          <div class="card-icon-row">
+            <div class="card-icon" style="background: linear-gradient(135deg, rgba(16,185,129,0.15), rgba(16,185,129,0.05));">
+              <i data-lucide="mountain" style="width:22px;height:22px;color:#10b981;"></i>
+            </div>
+            <div class="card-live-dot"></div>
+          </div>
+          <div class="card-title">Climbing Wall</div>
+          <p class="card-desc">Holds appear on your wall. Reach for them to complete routes. Timed challenges with procedurally generated paths.</p>
+          <div class="card-tags">
+            <span class="card-tag">Routes</span>
+            <span class="card-tag">Timer</span>
+            <span class="card-tag">3 Difficulties</span>
+          </div>
+          <div class="card-footer">
+            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
+            <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('climbingwall')">About</button>
+          </div>
+        </a>
+
+        <!-- Reactive Wallpaper -->
+        <a href="reactive-wallpaper.html" class="project-card"
+          style="--card-glow: rgba(99,102,241,0.12); --card-border-hover: rgba(99,102,241,0.3); --card-shadow-color: rgba(99,102,241,0.1);">
+          <div class="card-icon-row">
+            <div class="card-icon" style="background: linear-gradient(135deg, rgba(99,102,241,0.15), rgba(99,102,241,0.05));">
+              <i data-lucide="waves" style="width:22px;height:22px;color:#6366f1;"></i>
+            </div>
+            <div class="card-live-dot"></div>
+          </div>
+          <div class="card-title">Reactive Wallpaper</div>
+          <p class="card-desc">Your wall shifts with animated patterns that react to your hands. Waves, geometric tiles, organic blobs, or galaxies.</p>
+          <div class="card-tags">
+            <span class="card-tag">4 Patterns</span>
+            <span class="card-tag">Reactive</span>
+            <span class="card-tag">Ambient</span>
+          </div>
+          <div class="card-footer">
+            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
+            <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('reactivewallpaper')">About</button>
           </div>
         </a>
 
@@ -928,6 +1110,90 @@
       controls: '<div class="about-controls-title">Controls</div>Hit pads with your fingertips. All 10 fingers are tracked. Switch kits with toolbar buttons. Press 1-9 keys as fallback. Click/tap pads with mouse.',
       href: 'hand-drums.html',
       btnFrom: '#f97316', btnTo: '#ea580c',
+      isHash: false
+    };
+
+    aboutData.virtualwindow = {
+      icon: '<i data-lucide="layout-grid" style="width:26px;height:26px;color:#38bdf8;"></i>',
+      iconBg: 'linear-gradient(135deg, rgba(56,189,248,0.2), rgba(56,189,248,0.05))',
+      title: 'Virtual Window',
+      subtitle: 'Scenic Window with Curtains',
+      body: '<strong>How it works:</strong> A window frame with cross dividers is drawn on screen, revealing one of 4 procedural scenes: Rain City (buildings, rain, glass streaks), Beach (sunset, waves, palm trees), Space (nebula, stars, earth arc), or Snow (hills, trees, drifting snowflakes). Swipe to change scenes, pinch to open/close curtains.<br><br><strong>Features:</strong> Animated curtains with fold detail, hand-wipe glass effect in rain scene, transition audio, keyboard shortcuts 1-4 for scenes.',
+      controls: '<div class="about-controls-title">Controls</div>Swipe left/right to change scenes. Pinch to toggle curtains. Wipe the glass in rain mode. Press 1-4 or C for curtains.',
+      href: 'virtual-window.html',
+      btnFrom: '#38bdf8', btnTo: '#0284c7',
+      isHash: false
+    };
+
+    aboutData.wallweather = {
+      icon: '<i data-lucide="cloud-rain" style="width:26px;height:26px;color:#60a5fa;"></i>',
+      iconBg: 'linear-gradient(135deg, rgba(96,165,250,0.2), rgba(96,165,250,0.05))',
+      title: 'Wall Weather',
+      subtitle: 'Immersive Weather on Your Wall',
+      body: '<strong>How it works:</strong> 5 weather modes transform your wall: Rain (300 diagonal raindrops with puddle ripples), Thunder (rain + forked lightning + white flash), Snow (250 snowflakes with drift and accumulation), Sunny (animated sun with rays, clouds, birds), Aurora (starfield with 5 animated ribbons + tree silhouettes).<br><br><strong>Features:</strong> Hand repulsion pushes rain/snow particles away, swipe up/down to cycle weather, ambient audio loops, clouds, and atmospheric effects.',
+      controls: '<div class="about-controls-title">Controls</div>Move your hand to push rain/snow. Swipe up/down to cycle weather. Use toolbar buttons. Each mode has ambient sound.',
+      href: 'wall-weather.html',
+      btnFrom: '#60a5fa', btnTo: '#3b82f6',
+      isHash: false
+    };
+
+    aboutData.fireplace = {
+      icon: '<i data-lucide="flame" style="width:26px;height:26px;color:#f97316;"></i>',
+      iconBg: 'linear-gradient(135deg, rgba(249,115,22,0.2), rgba(249,115,22,0.05))',
+      title: 'Fireplace',
+      subtitle: 'Cozy Projected Fireplace',
+      body: '<strong>How it works:</strong> A brick fireplace with realistic fire particles (up to 600), logs, embers, and smoke. Fire follows a yellow→orange→red lifecycle. Move your hand up/down to control flame intensity. Pinch to add a log. Wave to blow the flames.<br><br><strong>Features:</strong> 3 flame levels (Low/Medium/High), ambient wall glow with noise-driven flicker, crackling audio with pop sounds, log thud on add, fullscreen mode.',
+      controls: '<div class="about-controls-title">Controls</div>Raise/lower hand to control flame height. Pinch to add a log. Wave to blow flames. Use toolbar for flame levels.',
+      href: 'fireplace.html',
+      btnFrom: '#f97316', btnTo: '#ea580c',
+      isHash: false
+    };
+
+    aboutData.projectedshelf = {
+      icon: '<i data-lucide="book-open" style="width:26px;height:26px;color:#a78bfa;"></i>',
+      iconBg: 'linear-gradient(135deg, rgba(167,139,250,0.2), rgba(167,139,250,0.05))',
+      title: 'Projected Shelf',
+      subtitle: 'Interactive Shelf with Physics Objects',
+      body: '<strong>How it works:</strong> 4 shelves with 12 objects (books, trophies, plants, frames, clock, vases). Full 2D physics: gravity, friction, bounce, object-to-object collision. Pinch to grab objects, drag them around, and throw with velocity. Objects land on shelves realistically.<br><br><strong>Features:</strong> 3 visual styles (Modern, Rustic, Neon), shelf landing physics, throw velocity, audio feedback (thud, clink, whoosh), reset button.',
+      controls: '<div class="about-controls-title">Controls</div>Pinch to grab objects. Drag and release to throw. Objects bounce and land on shelves. Switch styles with toolbar.',
+      href: 'projected-shelf.html',
+      btnFrom: '#a78bfa', btnTo: '#7c3aed',
+      isHash: false
+    };
+
+    aboutData.wallgraffiti = {
+      icon: '<i data-lucide="spray-can" style="width:26px;height:26px;color:#fb923c;"></i>',
+      iconBg: 'linear-gradient(135deg, rgba(251,146,60,0.2), rgba(251,146,60,0.05))',
+      title: 'Wall Graffiti',
+      subtitle: 'Spray Paint Your Wall',
+      body: '<strong>How it works:</strong> A procedural brick wall texture fills the screen. Make a fist (fingertips below MCPs) to spray paint with a gaussian spread pattern. Paint drips down from heavy spray areas. Shake your hand to switch colors with a rattle sound.<br><br><strong>Features:</strong> 5 spray colors, 3 brush sizes, 4 stencil shapes (star, circle, arrow, heart), offscreen paint buffer, spray hiss audio, clear button.',
+      controls: '<div class="about-controls-title">Controls</div>Make a fist to spray. Move fist to paint. Shake hand to rattle. Use toolbar for colors, sizes, and stencils. Toggle stencil mode.',
+      href: 'wall-graffiti.html',
+      btnFrom: '#fb923c', btnTo: '#ea580c',
+      isHash: false
+    };
+
+    aboutData.climbingwall = {
+      icon: '<i data-lucide="mountain" style="width:26px;height:26px;color:#34d399;"></i>',
+      iconBg: 'linear-gradient(135deg, rgba(52,211,153,0.2), rgba(52,211,153,0.05))',
+      title: 'Climbing Wall',
+      subtitle: 'Virtual Rock Climbing Challenge',
+      body: '<strong>How it works:</strong> Procedurally generated climbing routes with 12/16/20 holds depending on difficulty. 3 hold types: jug (easy grip), crimp (small), sloper (angled). Grab holds sequentially — the next 3 pulse to guide you. Timer tracks your ascent. Celebration particles and fanfare on completion.<br><br><strong>Features:</strong> 3 difficulty levels (Easy/Medium/Hard), sequential grab mechanic, pre-rendered wall texture, timer, route generator, fullscreen mode.',
+      controls: '<div class="about-controls-title">Controls</div>Pinch near a hold to grab it. Follow the pulsing holds upward. Complete the route as fast as you can. New Route for a fresh challenge.',
+      href: 'climbing-wall.html',
+      btnFrom: '#34d399', btnTo: '#059669',
+      isHash: false
+    };
+
+    aboutData.reactivewallpaper = {
+      icon: '<i data-lucide="waves" style="width:26px;height:26px;color:#c084fc;"></i>',
+      iconBg: 'linear-gradient(135deg, rgba(192,132,252,0.2), rgba(192,132,252,0.05))',
+      title: 'Reactive Wallpaper',
+      subtitle: 'Hand-Reactive Living Wallpaper',
+      body: '<strong>How it works:</strong> 4 generative patterns fill your wall: Sine Waves (flowing wave field), Geometric (hexagonal tessellation), Organic (Perlin noise blobs), Galaxy (spiral particle system). Your hand distorts the pattern around it — open palm creates ripples, fist compresses the effect.<br><br><strong>Features:</strong> HSB color mode, hand distortion/ripple effects, speed toggle, ambient drone oscillator, fullscreen mode. Each pattern responds differently to hand proximity.',
+      controls: '<div class="about-controls-title">Controls</div>Move hand to distort patterns. Open palm = ripple. Fist = compress. Use toolbar to switch patterns. Toggle speed.',
+      href: 'reactive-wallpaper.html',
+      btnFrom: '#c084fc', btnTo: '#9333ea',
       isHash: false
     };
 

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Wall Graffiti | Hand Play Lab</title>
+  <meta name="description" content="Spray paint on your wall with hand gestures. Make a fist to spray, shake to rattle the can.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+
+  <style>
+    :root {
+      --bg-dark: #0a0a10;
+      --panel-bg: rgba(20, 20, 40, 0.88);
+      --accent: #f43f5e;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border-color: rgba(255,255,255,0.1);
+      --font-display: 'Fredoka', cursive, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background: var(--bg-dark); color: var(--text-main);
+      font-family: var(--font-mono); width: 100vw; height: 100vh;
+      overflow: hidden; display: flex; flex-direction: column;
+    }
+
+    #canvas-container { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #defaultCanvas0 { display: block; width: 100% !important; height: 100% !important; }
+
+    .top-toolbar {
+      position: absolute; top: 1rem; left: 50%; transform: translateX(-50%);
+      background: var(--panel-bg); backdrop-filter: blur(16px);
+      border: 1px solid var(--border-color); border-radius: 16px;
+      padding: 0.5rem 0.85rem; display: flex; align-items: center; gap: 0.75rem;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5); z-index: 100;
+    }
+
+    .tool-group { display: flex; align-items: center; gap: 0.4rem; }
+    .divider { width: 1px; height: 24px; background: var(--border-color); }
+
+    .tool-btn {
+      background: rgba(255,255,255,0.06); border: 1px solid var(--border-color);
+      color: #fff; padding: 0.4rem 0.75rem; border-radius: 8px;
+      font-family: var(--font-mono); font-size: 0.78rem; font-weight: 600;
+      cursor: pointer; display: flex; align-items: center; gap: 0.35rem;
+      transition: all 0.2s ease; text-decoration: none;
+    }
+    .tool-btn:hover { background: rgba(255,255,255,0.14); border-color: var(--accent); }
+    .tool-btn.active { background: rgba(244,63,94,0.15); border-color: var(--accent); color: var(--accent); }
+
+    .color-swatch {
+      width: 18px; height: 18px; border-radius: 50%; border: 2px solid transparent;
+      cursor: pointer; transition: border-color 0.2s, transform 0.15s;
+    }
+    .color-swatch:hover { transform: scale(1.2); }
+    .color-swatch.active { border-color: #fff; transform: scale(1.25); }
+
+    .status-badge {
+      position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%);
+      background: var(--panel-bg); backdrop-filter: blur(12px);
+      border: 1px solid var(--border-color); border-radius: 12px;
+      padding: 0.4rem 1rem; font-size: 0.75rem; color: var(--text-muted);
+      z-index: 100; display: flex; align-items: center; gap: 0.75rem;
+    }
+
+    @media (max-width: 600px) {
+      .top-toolbar { width: 95%; flex-wrap: wrap; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="top-toolbar">
+    <div class="tool-group" id="color-group">
+      <div class="color-swatch active" style="background:#ef4444;" onclick="setSprayColor(0)" title="Red"></div>
+      <div class="color-swatch" style="background:#3b82f6;" onclick="setSprayColor(1)" title="Blue"></div>
+      <div class="color-swatch" style="background:#22c55e;" onclick="setSprayColor(2)" title="Green"></div>
+      <div class="color-swatch" style="background:#eab308;" onclick="setSprayColor(3)" title="Yellow"></div>
+      <div class="color-swatch" style="background:#f1f5f9;" onclick="setSprayColor(4)" title="White"></div>
+    </div>
+    <div class="divider"></div>
+    <div class="tool-group">
+      <button class="tool-btn" onclick="setSpraySize('S')" id="size-S">S</button>
+      <button class="tool-btn active" onclick="setSpraySize('M')" id="size-M">M</button>
+      <button class="tool-btn" onclick="setSpraySize('L')" id="size-L">L</button>
+    </div>
+    <div class="divider"></div>
+    <div class="tool-group">
+      <button class="tool-btn" onclick="toggleStencil()" id="stencil-btn">Stencil</button>
+      <button class="tool-btn" onclick="clearWall()">Clear</button>
+      <a href="index.html#/home" class="tool-btn" title="Back to Home">
+        <i data-lucide="home" style="width:16px;height:16px;"></i>
+      </a>
+    </div>
+  </div>
+
+  <div class="status-badge">
+    <span id="graffiti-mode">Free Spray</span>
+    <span>|</span>
+    <span id="spray-count">0 sprays</span>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => { if (window.lucide) lucide.createIcons(); });
+  </script>
+  <script src="wall-graffiti.js"></script>
+</body>
+</html>
