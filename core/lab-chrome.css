@@ -1,0 +1,156 @@
+/*
+ * LAB CHROME: the light, sticker-style controls that float over every module.
+ * The canvas underneath stays black on purpose: a projector cannot project black,
+ * so black pixels are "nothing" on your wall and only the bright shapes show up.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&family=Fredoka:wght@500;600;700&display=swap');
+
+:root {
+  --ink: oklch(0.24 0.03 265);
+  --ink-soft: oklch(0.47 0.03 265);
+  --paper: oklch(0.985 0.006 250);
+  --paper-2: oklch(0.955 0.012 250);
+  --line: oklch(0.24 0.03 265 / 0.14);
+  --accent: oklch(0.52 0.21 255);
+  --accent-ink: oklch(0.985 0.006 250);
+  --note-yellow: oklch(0.93 0.13 100);
+  --note-pink: oklch(0.87 0.1 5);
+  --note-blue: oklch(0.88 0.08 235);
+  --note-green: oklch(0.9 0.12 150);
+  --note-orange: oklch(0.87 0.11 65);
+  --warn: oklch(0.58 0.2 28);
+  --font-display: 'Fredoka', 'Trebuchet MS', sans-serif;
+  --font-body: 'Familjen Grotesk', system-ui, sans-serif;
+  --font-mono: 'Familjen Grotesk', system-ui, sans-serif; /* older pages ask for this name */
+  --sticker: 0 2px 0 var(--ink);
+}
+
+.top-toolbar {
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+  z-index: 100;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
+  max-width: calc(100vw - 16px);
+  padding: 6px 8px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 0 4px 0 var(--ink);
+  backdrop-filter: none;
+  font-family: var(--font-body);
+  transition: opacity 180ms ease-out, transform 180ms ease-out;
+}
+.top-toolbar .tool-group { display: flex; align-items: center; gap: 4px; }
+.top-toolbar .tool-title {
+  font-family: var(--font-display); font-weight: 600; font-size: 17px;
+  color: var(--ink); padding: 0 8px 0 6px; white-space: nowrap;
+}
+.top-toolbar .divider { width: 2px; height: 22px; background: var(--line); border-radius: 2px; margin: 0 2px; }
+
+.top-toolbar .tool-btn {
+  position: relative;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 36px; padding: 6px 12px;
+  background: transparent; color: var(--ink);
+  border: 2px solid transparent; border-radius: 11px;
+  font-family: var(--font-body); font-size: 15px; font-weight: 600; line-height: 1;
+  text-decoration: none; cursor: pointer; white-space: nowrap;
+  touch-action: manipulation;
+  transition: background-color 150ms ease-out, scale 150ms ease-out;
+}
+.top-toolbar .tool-btn::before { content: ''; position: absolute; inset: -5px -2px; } /* 44px tap target */
+.top-toolbar .tool-btn.icon-only { padding: 6px 9px; }
+.top-toolbar .tool-btn:active { scale: 0.97; }
+.top-toolbar .tool-btn:focus-visible, .lab-btn:focus-visible, .lab-select:focus-visible, .lab-seg button:focus-visible {
+  outline: 3px solid var(--accent); outline-offset: 2px;
+}
+.top-toolbar .tool-btn.active { background: var(--note-yellow); border-color: var(--ink); color: var(--ink); }
+.top-toolbar .tool-btn.warn { background: var(--note-pink); border-color: var(--ink); }
+@media (hover: hover) and (pointer: fine) {
+  .top-toolbar .tool-btn:hover { background: var(--paper-2); border-color: transparent; }
+  .top-toolbar .tool-btn.active:hover { background: var(--note-yellow); border-color: var(--ink); }
+}
+.top-toolbar .lucide-icon, .top-toolbar .tool-btn svg { width: 18px; height: 18px; stroke-width: 2.2px; }
+
+.status-badge {
+  position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+  z-index: 100;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
+  max-width: calc(100vw - 24px);
+  padding: 8px 16px;
+  background: var(--paper); color: var(--ink);
+  border: 2px solid var(--ink); border-radius: 14px;
+  box-shadow: 0 3px 0 var(--ink);
+  backdrop-filter: none;
+  font-family: var(--font-body); font-size: 15px; font-weight: 500;
+  transition: opacity 180ms ease-out;
+}
+.status-badge b, .status-badge strong { font-weight: 700; }
+.status-badge #lab-cam-status:empty { display: none; }
+.status-badge #lab-cam-status { color: var(--warn); font-weight: 600; }
+
+/* Camera panel */
+.lab-panel {
+  position: absolute; top: 76px; right: 16px; z-index: 110;
+  width: 280px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 100px); overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px;
+  background: var(--paper); color: var(--ink);
+  border: 2px solid var(--ink); border-radius: 18px;
+  box-shadow: 0 4px 0 var(--ink);
+  font-family: var(--font-body); font-size: 15px;
+}
+.lab-panel[hidden] { display: none; }
+.lab-preview { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--ink); border-radius: 8px; }
+.lab-status { font-weight: 600; line-height: 1.35; text-wrap: pretty; }
+.lab-label { font-size: 13px; font-weight: 600; color: var(--ink-soft); margin-top: 8px; }
+.lab-note { font-size: 13px; color: var(--ink-soft); line-height: 1.4; text-wrap: pretty; }
+.lab-note b { color: var(--ink); }
+.lab-warn { color: var(--warn); font-weight: 600; }
+.lab-code { font-size: 17px; letter-spacing: 0.12em; }
+.lab-qr { width: 148px; margin: 4px auto; padding: 4px; background: #fff; border: 2px solid var(--ink); border-radius: 10px; }
+.lab-qr svg { display: block; width: 100%; height: auto; }
+.lab-select {
+  width: 100%; min-height: 40px; padding: 6px 10px;
+  font: inherit; font-size: 16px; color: var(--ink);
+  background: #fff; border: 2px solid var(--ink); border-radius: 10px;
+}
+.lab-seg { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; background: #fff; }
+.lab-seg button {
+  min-height: 38px; font: inherit; font-weight: 600; color: var(--ink);
+  background: transparent; border: 0; cursor: pointer;
+}
+.lab-seg button + button { border-left: 2px solid var(--ink); }
+.lab-seg button.active { background: var(--note-yellow); }
+.lab-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 42px; padding: 8px 16px;
+  font: inherit; font-weight: 700; text-decoration: none; cursor: pointer;
+  color: var(--ink); background: #fff;
+  border: 2px solid var(--ink); border-radius: 12px; box-shadow: var(--sticker);
+  transition: scale 150ms ease-out;
+}
+.lab-btn[hidden] { display: none; }
+.lab-btn:active { scale: 0.97; }
+.lab-btn-primary { background: var(--accent); color: var(--accent-ink); margin-top: 4px; }
+
+/* Clean mode: nothing but the projection. Press H or Esc to get the controls back. */
+body.lab-clean .top-toolbar, body.lab-clean .status-badge, body.lab-clean .lab-panel {
+  opacity: 0; pointer-events: none;
+}
+body.lab-clean { cursor: none; }
+
+@media (max-width: 640px) {
+  .top-toolbar .tool-btn span, .top-toolbar .tool-title { display: none; }
+  .top-toolbar .tool-btn { padding: 6px 9px; }
+  .lab-panel { top: auto; bottom: 70px; right: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .top-toolbar, .status-badge, .top-toolbar .tool-btn, .lab-btn { transition: none; }
+}
+
+.status-badge .stat-label { color: var(--ink-soft); }
+
+/* the panel scrolls instead of squashing its rows */
+.lab-panel > * { flex-shrink: 0; }
+.top-toolbar .tool-btn[hidden] { display: none; }

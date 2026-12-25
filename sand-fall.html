@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sand Fall | Hand Play Lab</title>
+  <meta name="description" content="Coloured sand pours down the wall and piles up on your hands.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+  <link rel="stylesheet" href="core/lab-chrome.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    /* Black on purpose: a projector cannot project black, so only the bright shapes reach the wall. */
+    html, body { width: 100%; height: 100dvh; overflow: hidden; background: #000; user-select: none; }
+    #canvas-container { position: fixed; inset: 0; touch-action: none; }
+    #canvas-container canvas { display: block; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="top-toolbar" data-lab>
+    <div class="tool-group">
+      <span class="tool-title">Sand Fall</span>
+      <button class="tool-btn active" onclick="setMaterial('sand')" id="mat-sand" title="Pour sand (1)"><i data-lucide="mountain" class="lucide-icon"></i><span>Sand</span></button>
+      <button class="tool-btn" onclick="setMaterial('water')" id="mat-water" title="Pour water (2)"><i data-lucide="droplets" class="lucide-icon"></i><span>Water</span></button>
+      <span class="divider"></span>
+      <button class="tool-btn" onclick="flipGravity()" title="Flip gravity (G)"><i data-lucide="arrow-up-down" class="lucide-icon"></i><span>Flip gravity</span></button>
+      <button class="tool-btn" onclick="emptyWall()" title="Empty the wall (C)"><i data-lucide="eraser" class="lucide-icon"></i><span>Empty</span></button>
+    </div>
+  </div>
+
+  <div class="status-badge">
+    <span id="hint">Hold out a hand to catch the sand. Pinch to pour your own.</span>
+    <span id="lab-cam-status"></span>
+  </div>
+
+  <script src="core/lab-core.js"></script>
+  <script src="modules/sand-fall.js"></script>
+</body>
+</html>

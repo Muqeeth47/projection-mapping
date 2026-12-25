@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Laser Cat | Hand Play Lab</title>
+  <meta name="description" content="A cat lives on your wall and pounces on a dot you steer with your finger or a real laser.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+  <link rel="stylesheet" href="core/lab-chrome.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    /* Black on purpose: a projector cannot project black, so only the bright shapes reach the wall. */
+    html, body { width: 100%; height: 100dvh; overflow: hidden; background: #000; user-select: none; }
+    #canvas-container { position: fixed; inset: 0; touch-action: none; }
+    #canvas-container canvas { display: block; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="top-toolbar" data-lab>
+    <div class="tool-group">
+      <span class="tool-title">Laser Cat</span>
+      <button class="tool-btn" onclick="toggleLaser()" id="laser-toggle" title="Follow a real laser pointer instead of your finger (L)"><i data-lucide="zap" class="lucide-icon"></i><span>Track a real laser</span></button>
+      <a class="tool-btn" href="wall-mapper.html" title="Outline the real objects on your wall"><i data-lucide="scan-line" class="lucide-icon"></i><span>Edit outlines</span></a>
+    </div>
+  </div>
+
+  <div class="status-badge">
+    <span id="hint">Point a finger and the dot follows it. Hold it still and the cat pounces.</span>
+    <span id="lab-cam-status"></span>
+  </div>
+
+  <script src="core/lab-core.js"></script>
+  <script src="core/lab-zones.js"></script>
+  <script src="modules/laser-cat.js"></script>
+</body>
+</html>

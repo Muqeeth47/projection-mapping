@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Blob Bop | Hand Play Lab</title>
+  <meta name="description" content="Critters pop out of the wall. Slap them before they duck back in.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+  <link rel="stylesheet" href="core/lab-chrome.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    /* Black on purpose: a projector cannot project black, so only the bright shapes reach the wall. */
+    html, body { width: 100%; height: 100dvh; overflow: hidden; background: #000; user-select: none; }
+    #canvas-container { position: fixed; inset: 0; touch-action: none; }
+    #canvas-container canvas { display: block; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="top-toolbar" data-lab>
+    <div class="tool-group">
+      <span class="tool-title">Blob Bop</span>
+      <button class="tool-btn" onclick="startRound()" title="New round (R)"><i data-lucide="play" class="lucide-icon"></i><span>New round</span></button>
+    </div>
+  </div>
+
+  <div class="status-badge">
+    <span id="hint">Swing at the green and gold blobs. Leave the red spiky ones alone.</span>
+    <span id="lab-cam-status"></span>
+  </div>
+
+  <script src="core/lab-core.js"></script>
+  <script src="modules/blob-bop.js"></script>
+</body>
+</html>

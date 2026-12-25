@@ -775,7 +775,7 @@ function updateHUDStats() {
 function selectDifficulty(level) {
   if (DIFFICULTY_CONFIG[level]) {
     currentDifficulty = level;
-    document.querySelectorAll('.diff-btn').forEach(btn => {
+    document.querySelectorAll('[data-level]').forEach(btn => {
       btn.classList.toggle('active', btn.getAttribute('data-level') === level);
     });
 
@@ -789,9 +789,6 @@ function startGameFromLanding() {
   initAudio();
   isGameActive = true;
   isPaused = false;
-  if (window.location.hash !== '#/pingpong') {
-    window.location.hash = '#/pingpong';
-  }
   let landing = document.getElementById('landing-screen');
   if (landing) landing.classList.add('hidden');
 
@@ -799,16 +796,8 @@ function startGameFromLanding() {
 }
 
 function returnToHome() {
-  isGameActive = false;
-  gameOver = false;
-  isPaused = false;
-  if (window.location.hash !== '#/home') {
-    window.location.hash = '#/home';
-  }
-
-  let landing = document.getElementById('landing-screen');
-  if (landing) landing.classList.remove('hidden');
-  if (window.lucide) lucide.createIcons();
+  // Ping Pong lives on its own page now; the hub is index.html.
+  window.location.href = 'index.html';
 }
 
 function togglePause() {

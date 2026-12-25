@@ -2,1276 +2,351 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Hand Play Lab | Interactive Projection Mapping</title>
-  <meta name="description" content="Interactive projection mapping lab. Control games with your hands. No controllers needed.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hand Play Lab | Games you play on your wall</title>
+  <meta name="description" content="Twenty-four hand-tracked games and toys for a webcam and a projector. Runs in the browser, nothing to install.">
+  <meta property="og:title" content="Hand Play Lab">
+  <meta property="og:description" content="Turn any wall into a playground with a camera and a projector.">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
   <script src="https://unpkg.com/lucide@latest"></script>
-
-  <script>
-    (function() {
-      const origLog = console.log, origWarn = console.warn, origInfo = console.info;
-      function suppress(msg) {
-        if (!msg) return false;
-        const s = typeof msg === 'string' ? msg : msg.toString ? msg.toString() : '';
-        return s.includes('gl_context') || s.includes('hands_solution') || s.includes('OpenGL error') || s.includes('WebGL context') || s.includes('powerPreference');
-      }
-      console.log = function(...a) { if (!a.some(suppress)) origLog.apply(console, a); };
-      console.warn = function(...a) { if (!a.some(suppress)) origWarn.apply(console, a); };
-      console.info = function(...a) { if (!a.some(suppress)) origInfo.apply(console, a); };
-    })();
-  </script>
-
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
-
+  <link rel="stylesheet" href="core/lab-chrome.css">
   <style>
-    :root {
-      --bg-deep: #f5f7fb;
-      --bg-card: rgba(255, 255, 255, 0.85);
-      --bg-card-hover: rgba(255, 255, 255, 0.95);
-      --accent-cyan: #0891b2;
-      --accent-magenta: #e11d63;
-      --accent-purple: #9333ea;
-      --accent-indigo: #4f46e5;
-      --accent-green: #059669;
-      --accent-amber: #d97706;
-      --accent-red: #dc2626;
-      --text-main: #1e293b;
-      --text-muted: #64748b;
-      --border-glow: rgba(8, 145, 178, 0.12);
-      --font-display: 'Fredoka', cursive, sans-serif;
-      --font-mono: 'JetBrains Mono', monospace;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
-
-    html, body { width: 100%; height: 100%; overflow-x: hidden; }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html { scroll-behavior: smooth; }
     body {
-      background: var(--bg-deep);
-      color: var(--text-main);
-      font-family: var(--font-mono);
-      min-height: 100vh;
-      min-height: 100dvh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
+      min-height: 100dvh; background: var(--paper); color: var(--ink);
+      font-family: var(--font-body); font-size: 17px; line-height: 1.5;
+      /* faint dot grid, like the back wall of a workshop */
+      background-image: radial-gradient(oklch(0.24 0.03 265 / 0.09) 1.2px, transparent 1.2px);
+      background-size: 24px 24px;
+    }
+    a { color: inherit; }
+    .wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    [id] { scroll-margin-top: 24px; }
+
+    /* ---------- header ---------- */
+    .site-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0; }
+    .brand { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-display); font-weight: 600; font-size: 22px; text-decoration: none; }
+    .brand svg { width: 26px; height: 26px; stroke-width: 2.2px; rotate: -12deg; }
+    .site-nav { display: flex; gap: 4px; }
+    .site-nav a {
+      padding: 10px 14px; border-radius: 12px; font-weight: 600; text-decoration: none;
+      transition: background-color 150ms ease-out;
+    }
+    @media (hover: hover) and (pointer: fine) { .site-nav a:hover { background: var(--note-yellow); } }
+    .site-nav a:focus-visible, .note:focus-visible, .filter button:focus-visible, .cta:focus-visible, .text-link:focus-visible {
+      outline: 3px solid var(--accent); outline-offset: 3px;
     }
 
-    .lucide-icon { width: 18px; height: 18px; stroke-width: 2.25px; display: inline-block; vertical-align: middle; }
+    /* ---------- hero ---------- */
+    .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: center; padding: 32px 0 72px; }
+    h1 {
+      font-family: var(--font-display); font-weight: 600; line-height: 1.02; letter-spacing: -0.01em;
+      font-size: clamp(2.6rem, 1rem + 5.4vw, 5rem); text-wrap: balance;
+    }
+    h1 mark {
+      background: none; color: inherit;
+      background-image: linear-gradient(var(--note-yellow), var(--note-yellow));
+      background-repeat: no-repeat; background-size: 100% 38%; background-position: 0 86%;
+    }
+    .hero p { margin-top: 20px; max-width: 40ch; color: var(--ink-soft); text-wrap: pretty; }
+    .hero-actions { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; margin-top: 32px; }
+    .cta {
+      display: inline-flex; align-items: center; min-height: 54px; padding: 12px 28px;
+      font-family: var(--font-display); font-weight: 600; font-size: 22px; text-decoration: none;
+      color: var(--accent-ink); background: var(--accent);
+      border: 2px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink);
+      transition: translate 150ms ease-out, box-shadow 150ms ease-out;
+    }
+    .cta:active { translate: 0 3px; box-shadow: 0 1px 0 var(--ink); }
+    .text-link { font-weight: 600; text-underline-offset: 0.2em; }
 
-    /* ===== ANIMATED BACKGROUND ===== */
-    #bg-canvas {
-      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    .toy { position: relative; rotate: 1.2deg; }
+    .toy canvas {
+      display: block; width: 100%; aspect-ratio: 4 / 3; background: #0b0d16; cursor: none; touch-action: none;
+      border: 2px solid var(--ink); border-radius: 22px; box-shadow: 0 6px 0 var(--ink);
     }
+    .toy figcaption { margin-top: 14px; text-align: center; color: var(--ink-soft); rotate: -1.2deg; }
+    .tape { position: absolute; top: -12px; left: 50%; width: 96px; height: 26px; translate: -50% 0; rotate: -3deg; background: oklch(0.93 0.13 100 / 0.85); border: 2px solid var(--ink); border-radius: 3px; }
 
-    /* ===== TOP NAV BAR ===== */
-    .top-nav {
-      position: fixed; top: 0; left: 0; right: 0; z-index: 500;
-      background: rgba(255, 255, 255, 0.82);
-      backdrop-filter: blur(20px) saturate(1.5);
-      border-bottom: 1px solid rgba(0,0,0,0.08);
-      padding: 0.6rem 1.2rem;
-      display: flex; align-items: center; justify-content: space-between;
-      transition: transform 0.3s ease;
-    }
+    /* ---------- sections ---------- */
+    section { padding-bottom: 72px; }
+    h2 { font-family: var(--font-display); font-weight: 600; font-size: clamp(1.7rem, 1.2rem + 1.6vw, 2.3rem); line-height: 1.1; margin: 28px 0 8px; text-wrap: balance; }
+    .section-head { display: flex; align-items: end; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; margin-bottom: 24px; }
+    .section-head p { color: var(--ink-soft); max-width: 48ch; }
 
-    .nav-brand {
-      display: flex; align-items: center; gap: 0.5rem;
-      font-family: var(--font-display); font-size: 1.2rem; font-weight: 800;
-      cursor: pointer; text-decoration: none; color: var(--text-main);
+    .filter { display: flex; flex-wrap: wrap; gap: 8px; }
+    .filter button {
+      display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px;
+      font: inherit; font-weight: 600; color: var(--ink); background: #fff; cursor: pointer;
+      border: 2px solid var(--ink); border-radius: 999px; transition: scale 150ms ease-out;
     }
-    .nav-brand .brand-icon {
-      width: 32px; height: 32px; border-radius: 10px;
-      background: linear-gradient(135deg, #0891b2 0%, #9333ea 100%);
-      display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 4px 12px rgba(8,145,178,0.25);
-    }
+    .filter button:active { scale: 0.97; }
+    .filter button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+    .filter i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ink); background: var(--dot); }
+    .filter button[aria-pressed="true"] i { border-color: var(--paper); }
 
-    .nav-links {
-      display: flex; gap: 0.25rem; align-items: center;
-      overflow-x: auto; -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
+    /* ---------- sticky notes ---------- */
+    .notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 24px; list-style: none; }
+    .notes.big { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    @media (max-width: 1000px) { .notes.big { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } }
+    .note {
+      position: relative; display: flex; flex-direction: column; height: 100%; min-height: 212px; padding: 20px 20px 16px;
+      background: var(--tone); color: var(--ink); text-decoration: none;
+      border-radius: 3px 3px 22px 3px;
+      box-shadow: 0 1px 2px oklch(0.24 0.03 265 / 0.2), 0 10px 18px -8px oklch(0.24 0.03 265 / 0.35);
+      rotate: var(--tilt, 0deg);
+      transition: rotate 180ms ease-out, translate 180ms ease-out, box-shadow 180ms ease-out;
     }
-    .nav-links::-webkit-scrollbar { display: none; }
+    .notes li:nth-child(4n + 1) .note { --tilt: -1.6deg; }
+    .notes li:nth-child(4n + 2) .note { --tilt: 0.9deg; }
+    .notes li:nth-child(4n + 3) .note { --tilt: -0.6deg; }
+    .notes li:nth-child(4n + 4) .note { --tilt: 1.7deg; }
+    .note svg { width: 30px; height: 30px; stroke-width: 1.9px; margin-bottom: 14px; }
+    .note h3 { font-family: var(--font-display); font-weight: 600; font-size: 22px; line-height: 1.15; margin-bottom: 4px; }
+    .note p { line-height: 1.4; text-wrap: pretty; }
+    .note .how { margin-top: auto; padding-top: 14px; font-weight: 600; color: oklch(0.24 0.03 265 / 0.72); }
+    .note:active { scale: 0.97; }
+    @media (hover: hover) and (pointer: fine) {
+      .note:hover { rotate: 0deg; translate: 0 -6px; box-shadow: 0 2px 3px oklch(0.24 0.03 265 / 0.2), 0 22px 28px -12px oklch(0.24 0.03 265 / 0.45); }
+    }
+    .tone-game { --tone: var(--note-yellow); }
+    .tone-toy { --tone: var(--note-pink); }
+    .tone-ambient { --tone: var(--note-blue); }
+    .tone-tool { --tone: var(--note-green); }
+    li[hidden] { display: none; }
 
-    .nav-link {
-      background: transparent; border: 1px solid transparent;
-      padding: 0.35rem 0.65rem; border-radius: 8px;
-      font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600;
-      color: var(--text-muted); cursor: pointer;
-      display: flex; align-items: center; gap: 0.3rem;
-      transition: all 0.2s ease; text-decoration: none; white-space: nowrap;
-    }
-    .nav-link:hover { color: var(--accent-cyan); background: rgba(8,145,178,0.08); }
-    .nav-link.active {
-      color: var(--accent-cyan); background: rgba(8,145,178,0.1);
-      border-color: rgba(8,145,178,0.25);
-    }
+    /* ---------- how it works ---------- */
+    .explain { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 48px; align-items: center; }
+    .explain svg { width: 100%; height: auto; display: block; }
+    .explain ol { margin: 16px 0 24px 22px; display: grid; gap: 10px; }
+    .explain li::marker { font-family: var(--font-display); font-weight: 600; }
+    .explain li b { font-weight: 700; }
 
-    /* ===== LANDING VIEW ===== */
-    #landing-screen {
-      position: fixed; inset: 0; z-index: 200;
-      display: flex; flex-direction: column; align-items: center;
-      padding: 5rem 1rem 2rem 1rem;
-      overflow-y: auto; overflow-x: hidden;
-      transition: opacity 0.4s ease, visibility 0.4s ease;
-    }
-    #landing-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    footer { border-top: 2px solid var(--line); padding: 28px 0 48px; color: var(--ink-soft); }
+    footer p { max-width: 68ch; text-wrap: pretty; }
+    footer .contact { margin-top: 12px; }
+    footer a { color: var(--accent); font-weight: 600; text-underline-offset: 3px; display: inline-block; padding: 10px 0; }
 
-    /* Hero Section */
-    .hero {
-      text-align: center; max-width: 700px; width: 100%;
-      margin-bottom: 2.5rem;
-      animation: fadeUp 0.8s ease-out both;
+    @media (max-width: 860px) {
+      .hero, .explain { grid-template-columns: 1fr; gap: 40px; }
+      .hero { padding-bottom: 56px; }
     }
-
-    .hero-badge {
-      display: inline-flex; align-items: center; gap: 0.4rem;
-      background: linear-gradient(135deg, rgba(8,145,178,0.1), rgba(147,51,234,0.1));
-      border: 1px solid rgba(8,145,178,0.2);
-      color: var(--accent-cyan); font-family: var(--font-mono);
-      font-size: 0.72rem; font-weight: 700; padding: 0.35rem 0.85rem;
-      border-radius: 999px; letter-spacing: 0.5px; text-transform: uppercase;
-      margin-bottom: 1.2rem;
+    @media (max-width: 520px) {
+      .wrap { padding: 0 16px; }
+      .site-nav a { padding: 10px 8px; }
+      .notes, .notes.big { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+      .note { min-height: 0; padding: 16px 14px 14px; }
+      .note h3 { font-size: 19px; }
+      .note p:not(.how) { display: none; }
     }
-
-    .hero h1 {
-      font-family: var(--font-display); font-size: 3rem; font-weight: 800;
-      background: linear-gradient(135deg, #1e293b 0%, #0891b2 50%, #9333ea 100%);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-      background-clip: text; line-height: 1.1; margin-bottom: 0.75rem;
-    }
-
-    .hero p {
-      color: var(--text-muted); font-size: 0.9rem; line-height: 1.6;
-      max-width: 480px; margin: 0 auto;
-    }
-
-    /* Project Grid */
-    .projects-section {
-      max-width: 820px; width: 100%; margin-bottom: 2rem;
-    }
-
-    .section-label {
-      font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700;
-      text-transform: uppercase; letter-spacing: 1.5px; color: var(--text-muted);
-      margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;
-    }
-    .section-label::after {
-      content: ''; flex: 1; height: 1px;
-      background: linear-gradient(90deg, rgba(0,0,0,0.1), transparent);
-    }
-
-    .project-grid {
-      display: grid; grid-template-columns: repeat(3, 1fr);
-      gap: 1rem;
-    }
-
-    /* Individual Project Card */
-    .project-card {
-      background: var(--bg-card);
-      border: 1px solid rgba(0,0,0,0.06);
-      border-radius: 16px; padding: 1.25rem;
-      cursor: pointer; position: relative; overflow: hidden;
-      display: flex; flex-direction: column; gap: 0.6rem;
-      text-decoration: none; color: inherit;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-      transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
-      animation: fadeUp 0.6s ease-out both;
-    }
-    .project-card:nth-child(1) { animation-delay: 0.1s; }
-    .project-card:nth-child(2) { animation-delay: 0.15s; }
-    .project-card:nth-child(3) { animation-delay: 0.2s; }
-    .project-card:nth-child(4) { animation-delay: 0.25s; }
-    .project-card:nth-child(5) { animation-delay: 0.3s; }
-    .project-card:nth-child(6) { animation-delay: 0.35s; }
-    .project-card:nth-child(7) { animation-delay: 0.4s; }
-    .project-card:nth-child(8) { animation-delay: 0.45s; }
-    .project-card:nth-child(9) { animation-delay: 0.5s; }
-    .project-card:nth-child(10) { animation-delay: 0.55s; }
-    .project-card:nth-child(11) { animation-delay: 0.6s; }
-    .project-card:nth-child(12) { animation-delay: 0.65s; }
-    .project-card:nth-child(13) { animation-delay: 0.7s; }
-    .project-card:nth-child(14) { animation-delay: 0.75s; }
-
-    .project-card::before {
-      content: ''; position: absolute; inset: 0; border-radius: 16px;
-      background: radial-gradient(circle at var(--glow-x, 50%) var(--glow-y, 50%), var(--card-glow, rgba(8,145,178,0.06)), transparent 60%);
-      opacity: 0; transition: opacity 0.4s ease; pointer-events: none;
-    }
-    .project-card:hover::before { opacity: 1; }
-    .project-card:hover {
-      transform: translateY(-4px);
-      border-color: var(--card-border-hover, rgba(8,145,178,0.3));
-      box-shadow: 0 12px 32px -8px rgba(0,0,0,0.1), 0 0 20px var(--card-shadow-color, rgba(8,145,178,0.06));
-    }
-
-    .card-icon-row {
-      display: flex; align-items: center; justify-content: space-between;
-    }
-    .card-icon {
-      width: 42px; height: 42px; border-radius: 12px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 20px;
-    }
-    .card-live-dot {
-      width: 8px; height: 8px; border-radius: 50%;
-      background: var(--accent-green);
-      box-shadow: 0 0 8px var(--accent-green);
-      animation: pulse 2s ease-in-out infinite;
-    }
-
-    .card-title {
-      font-family: var(--font-display); font-size: 1.15rem; font-weight: 700;
-      color: var(--text-main);
-    }
-    .card-desc {
-      font-size: 0.73rem; color: var(--text-muted); line-height: 1.5;
-      flex: 1;
-    }
-
-    .card-tags {
-      display: flex; gap: 0.3rem; flex-wrap: wrap; margin-top: 0.25rem;
-    }
-    .card-tag {
-      font-size: 0.6rem; font-weight: 600; padding: 0.15rem 0.45rem;
-      border-radius: 6px; letter-spacing: 0.3px;
-      background: rgba(0,0,0,0.03); border: 1px solid rgba(0,0,0,0.06);
-      color: var(--text-muted);
-    }
-
-    .card-footer {
-      display: flex; align-items: center; justify-content: space-between;
-      margin-top: 0.35rem; padding-top: 0.6rem;
-      border-top: 1px solid rgba(0,0,0,0.06);
-    }
-    .card-play-btn {
-      font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700;
-      color: var(--accent-cyan); display: flex; align-items: center; gap: 0.3rem;
-      transition: gap 0.2s ease;
-    }
-    .project-card:hover .card-play-btn { gap: 0.5rem; }
-
-    .card-about-btn {
-      background: rgba(0,0,0,0.04); border: 1px solid rgba(0,0,0,0.08);
-      color: var(--text-muted); padding: 0.25rem 0.5rem; border-radius: 6px;
-      font-family: var(--font-mono); font-size: 0.62rem; font-weight: 600;
-      cursor: pointer; transition: all 0.2s ease;
-    }
-    .card-about-btn:hover {
-      background: rgba(0,0,0,0.08); color: var(--text-main);
-    }
-
-    /* Quick Launch for Ping Pong */
-    .quick-launch {
-      max-width: 820px; width: 100%; margin-bottom: 2rem;
-      animation: fadeUp 0.6s ease-out 0.4s both;
-    }
-
-    .launch-bar {
-      background: var(--bg-card); border: 1px solid rgba(0,0,0,0.06);
-      border-radius: 16px; padding: 1.25rem;
-      display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-    }
-
-    .diff-chips { display: flex; gap: 0.4rem; flex: 1; }
-    .diff-chip {
-      background: rgba(0,0,0,0.03); border: 1px solid rgba(0,0,0,0.08);
-      color: var(--text-muted); padding: 0.4rem 0.85rem; border-radius: 8px;
-      font-family: var(--font-mono); font-size: 0.75rem; font-weight: 600;
-      cursor: pointer; transition: all 0.2s ease;
-    }
-    .diff-chip:hover { border-color: rgba(8,145,178,0.3); color: var(--text-main); }
-    .diff-chip.active {
-      background: rgba(8,145,178,0.1); border-color: var(--accent-cyan);
-      color: var(--accent-cyan); box-shadow: 0 2px 10px rgba(8,145,178,0.12);
-    }
-
-    .launch-btn {
-      background: linear-gradient(135deg, #0891b2, #0e7490);
-      color: #fff; font-family: var(--font-display);
-      font-size: 1rem; font-weight: 700; padding: 0.6rem 1.5rem;
-      border-radius: 10px; border: none; cursor: pointer;
-      display: flex; align-items: center; gap: 0.4rem;
-      box-shadow: 0 4px 16px rgba(8,145,178,0.25);
-      transition: all 0.2s ease;
-    }
-    .launch-btn:hover { box-shadow: 0 6px 24px rgba(8,145,178,0.35); transform: scale(1.02); }
-    .launch-btn:active { transform: scale(0.98); }
-
-    /* About Modal */
-    #about-modal {
-      position: fixed; inset: 0; z-index: 600;
-      background: rgba(0,0,0,0.25); backdrop-filter: blur(12px);
-      display: flex; align-items: center; justify-content: center;
-      padding: 1rem; opacity: 0; visibility: hidden; pointer-events: none;
-      transition: opacity 0.3s ease, visibility 0.3s ease;
-    }
-    #about-modal.show { opacity: 1; visibility: visible; pointer-events: auto; }
-
-    .about-card {
-      background: rgba(255, 255, 255, 0.97); border: 1px solid rgba(0,0,0,0.08);
-      border-radius: 20px; max-width: 520px; width: 100%;
-      padding: 2rem; position: relative;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.12);
-      transform: translateY(20px) scale(0.95);
-      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-    #about-modal.show .about-card { transform: translateY(0) scale(1); }
-
-    .about-close {
-      position: absolute; top: 1rem; right: 1rem;
-      background: rgba(0,0,0,0.04); border: 1px solid rgba(0,0,0,0.08);
-      width: 32px; height: 32px; border-radius: 8px;
-      display: flex; align-items: center; justify-content: center;
-      cursor: pointer; color: var(--text-muted); transition: all 0.2s;
-    }
-    .about-close:hover { background: rgba(0,0,0,0.08); color: var(--text-main); }
-
-    .about-icon { width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; margin-bottom: 1rem; }
-    .about-title { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; margin-bottom: 0.4rem; }
-    .about-subtitle { font-size: 0.78rem; color: var(--text-muted); margin-bottom: 1rem; }
-    .about-body { font-size: 0.78rem; color: var(--text-muted); line-height: 1.7; margin-bottom: 1.25rem; }
-    .about-body strong { color: var(--text-main); font-weight: 700; }
-
-    .about-controls {
-      font-size: 0.72rem; color: var(--text-muted); line-height: 1.6;
-      background: rgba(0,0,0,0.02); border: 1px solid rgba(0,0,0,0.06);
-      border-radius: 10px; padding: 0.85rem 1rem;
-    }
-    .about-controls-title {
-      font-weight: 700; color: var(--text-main); margin-bottom: 0.3rem;
-      font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px;
-    }
-
-    .about-play-btn {
-      width: 100%; margin-top: 1rem;
-      background: linear-gradient(135deg, var(--btn-from, #0891b2), var(--btn-to, #0e7490));
-      color: #fff; font-family: var(--font-display);
-      font-size: 1rem; font-weight: 700; padding: 0.7rem;
-      border-radius: 10px; border: none; cursor: pointer;
-      display: flex; align-items: center; justify-content: center; gap: 0.4rem;
-      transition: all 0.2s ease;
-    }
-    .about-play-btn:hover { transform: scale(1.02); }
-
-    /* ===== GAME VIEW (Ping Pong) ===== */
-    #game-view {
-      position: relative; z-index: 100;
-      padding-top: 4rem; width: 100%;
-      display: flex; flex-direction: column; align-items: center;
-      padding-left: 0.5rem; padding-right: 0.5rem;
-    }
-
-    #game-container {
-      position: relative; width: 640px; max-width: 100%;
-      aspect-ratio: 4/3; border-radius: 18px; overflow: hidden;
-      box-shadow: 0 8px 30px -8px rgba(0,0,0,0.12), 0 0 20px rgba(8,145,178,0.05);
-      border: 1px solid rgba(0,0,0,0.08);
-      background: #0a0a1a; touch-action: none;
-    }
-    #defaultCanvas0 { display: block; width: 100% !important; height: 100% !important; }
-
-    #loading-overlay {
-      position: absolute; inset: 0;
-      background: rgba(245,247,251,0.96); backdrop-filter: blur(8px);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      z-index: 100; transition: opacity 0.4s ease, visibility 0.4s;
-    }
-    #loading-overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
-
-    .spinner {
-      width: 42px; height: 42px;
-      border: 3px solid rgba(8,145,178,0.15); border-top-color: var(--accent-cyan);
-      border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 1rem;
-    }
-    .loading-text { font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; color: var(--accent-cyan); }
-    .loading-subtext { font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-muted); margin-top: 0.3rem; }
-
-    /* Controls Bar */
-    .controls-bar {
-      margin-top: 0.65rem; display: flex; align-items: center; justify-content: space-between;
-      width: 640px; max-width: 100%;
-      background: var(--bg-card); backdrop-filter: blur(12px);
-      padding: 0.65rem 1rem; border-radius: 14px;
-      border: 1px solid rgba(0,0,0,0.06);
-      box-shadow: 0 4px 12px rgba(0,0,0,0.06); font-size: 0.8rem;
-    }
-    .hud-stat { display: flex; flex-direction: column; }
-    .hud-stat .label { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-muted); font-weight: 600; }
-    .hud-stat .value { font-family: var(--font-mono); font-size: 0.98rem; font-weight: 800; color: var(--text-main); }
-    .btn-group { display: flex; gap: 0.35rem; }
-
-    .action-btn {
-      background: rgba(0,0,0,0.04); border: 1px solid rgba(0,0,0,0.08);
-      color: var(--text-main); padding: 0.4rem 0.65rem; border-radius: 8px;
-      font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600;
-      cursor: pointer; display: flex; align-items: center; gap: 0.35rem;
-      transition: all 0.15s ease;
-    }
-    .action-btn:hover { background: rgba(0,0,0,0.08); }
-    .action-btn:active { transform: scale(0.96); }
-
-    .instructions-card {
-      margin-top: 0.5rem; width: 640px; max-width: 100%;
-      display: flex; justify-content: space-around;
-      color: var(--text-muted); font-family: var(--font-mono);
-      font-size: 0.72rem; font-weight: 500; text-align: center; padding: 0.25rem 0.4rem;
-    }
-    .instruction-item { display: flex; align-items: center; gap: 0.35rem; }
-    .key-badge {
-      background: rgba(0,0,0,0.05); padding: 1px 5px; border-radius: 4px;
-      font-family: var(--font-mono); color: var(--text-main);
-      font-size: 0.68rem; font-weight: 700; border: 1px solid rgba(0,0,0,0.1);
-    }
-
-    /* ===== ANIMATIONS ===== */
-    @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(20px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.4; }
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    @keyframes float {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-8px); }
-    }
-
-    /* ===== RESPONSIVE ===== */
-    @media (max-width: 700px) {
-      .project-grid { grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
-      .hero h1 { font-size: 2rem; }
-      .launch-bar { flex-direction: column; gap: 0.75rem; }
-      .diff-chips { width: 100%; justify-content: center; }
-      .launch-btn { width: 100%; justify-content: center; }
-      .nav-links { gap: 0.15rem; }
-      .nav-link span { display: none; }
-    }
-    @media (max-width: 480px) {
-      .project-grid { grid-template-columns: 1fr; }
-      .hero h1 { font-size: 1.6rem; }
-      .controls-bar { padding: 0.5rem 0.65rem; gap: 0.25rem; }
-      .hud-stat .value { font-size: 0.85rem; }
-      .action-btn span { display: none; }
-      #shield-stat-container { display: none; }
-      .instructions-card { font-size: 0.68rem; flex-wrap: wrap; gap: 0.35rem; }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .note, .cta { transition: none; }
     }
   </style>
 </head>
 <body>
+  <div class="wrap">
+    <header class="site-head">
+      <a class="brand" href="index.html"><i data-lucide="hand"></i>Hand Play Lab</a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="#projects">Projects</a>
+        <a href="manual.html">Manual</a>
+        <a href="projector-setup.html">Projector setup</a>
+      </nav>
+    </header>
 
-  <!-- Animated Particle Background -->
-  <canvas id="bg-canvas"></canvas>
-
-  <!-- Top Navigation -->
-  <nav class="top-nav">
-    <a href="#/home" class="nav-brand" onclick="navigateToTab('home', event)">
-      <span class="brand-icon"><i data-lucide="sparkles" style="width:18px;height:18px;color:#fff;"></i></span>
-      <span>Hand Play</span>
-    </a>
-    <div class="nav-links">
-      <a href="#/home" class="nav-link active" id="tab-home" onclick="navigateToTab('home', event)">
-        <i data-lucide="home" class="lucide-icon"></i><span>Home</span>
-      </a>
-      <a href="#/pingpong" class="nav-link" id="tab-pingpong" onclick="navigateToTab('pingpong', event)">
-        <i data-lucide="activity" class="lucide-icon"></i><span>Ping Pong</span>
-      </a>
-      <a href="neon-marker.html" class="nav-link" id="tab-marker">
-        <i data-lucide="pen-tool" class="lucide-icon"></i><span>Marker</span>
-      </a>
-      <a href="shadow-play.html" class="nav-link" id="tab-shadow">
-        <i data-lucide="hand" class="lucide-icon"></i><span>Shadow</span>
-      </a>
-      <a href="portal.html" class="nav-link" id="tab-portal">
-        <i data-lucide="circle" class="lucide-icon"></i><span>Portal</span>
-      </a>
-      <a href="brick-breaker.html" class="nav-link" id="tab-breaker">
-        <i data-lucide="grid-3x3" class="lucide-icon"></i><span>Breaker</span>
-      </a>
-      <a href="light-switch.html" class="nav-link" id="tab-light">
-        <i data-lucide="lightbulb" class="lucide-icon"></i><span>Light</span>
-      </a>
-      <a href="hand-drums.html" class="nav-link" id="tab-drums">
-        <i data-lucide="music" class="lucide-icon"></i><span>Drums</span>
-      </a>
-      <a href="virtual-window.html" class="nav-link" id="tab-window">
-        <i data-lucide="app-window" class="lucide-icon"></i><span>Window</span>
-      </a>
-      <a href="wall-weather.html" class="nav-link" id="tab-weather">
-        <i data-lucide="cloud-rain" class="lucide-icon"></i><span>Weather</span>
-      </a>
-      <a href="fireplace.html" class="nav-link" id="tab-fire">
-        <i data-lucide="flame" class="lucide-icon"></i><span>Fire</span>
-      </a>
-      <a href="projected-shelf.html" class="nav-link" id="tab-shelf">
-        <i data-lucide="book-open" class="lucide-icon"></i><span>Shelf</span>
-      </a>
-      <a href="wall-graffiti.html" class="nav-link" id="tab-graffiti">
-        <i data-lucide="spray-can" class="lucide-icon"></i><span>Graffiti</span>
-      </a>
-      <a href="climbing-wall.html" class="nav-link" id="tab-climb">
-        <i data-lucide="mountain" class="lucide-icon"></i><span>Climb</span>
-      </a>
-      <a href="reactive-wallpaper.html" class="nav-link" id="tab-wallpaper">
-        <i data-lucide="waves" class="lucide-icon"></i><span>Wallpaper</span>
-      </a>
-    </div>
-  </nav>
-
-  <!-- Landing Screen -->
-  <div id="landing-screen">
-
-    <!-- Hero -->
-    <div class="hero">
-      <div class="hero-badge">
-        <i data-lucide="zap" class="lucide-icon"></i>
-        Hand-Tracked Interactive Experiences
-      </div>
-      <h1>Hand Play Lab</h1>
-      <p>Interactive games and experiences you control with your hands in front of a camera. Designed for projection mapping on walls, TVs, and screens.</p>
-    </div>
-
-    <!-- Projects Grid -->
-    <div class="projects-section">
-      <div class="section-label">
-        <i data-lucide="layout-grid" class="lucide-icon"></i>
-        Projects
-      </div>
-      <div class="project-grid">
-
-        <!-- Ping Pong -->
-        <div class="project-card" onclick="navigateToTab('pingpong')"
-          style="--card-glow: rgba(0,212,255,0.12); --card-border-hover: rgba(0,212,255,0.3); --card-shadow-color: rgba(0,212,255,0.1);">
-          <div class="card-icon-row">
-            <div class="card-icon" style="background: linear-gradient(135deg, rgba(0,212,255,0.15), rgba(0,212,255,0.05));">
-              <i data-lucide="activity" style="width:22px;height:22px;color:var(--accent-cyan);"></i>
-            </div>
-            <div class="card-live-dot"></div>
-          </div>
-          <div class="card-title">Ping Pong</div>
-          <p class="card-desc">Keep the glowing ball in the air using both hands as paddles. Collect power-ups, build streaks, and chase your high score.</p>
-          <div class="card-tags">
-            <span class="card-tag">2 Hands</span>
-            <span class="card-tag">Physics</span>
-            <span class="card-tag">Power-Ups</span>
-          </div>
-          <div class="card-footer">
-            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
-            <button class="card-about-btn" onclick="event.stopPropagation(); openAbout('pingpong')">About</button>
+    <main>
+      <div class="hero">
+        <div>
+          <h1>Turn any wall into a <mark>playground</mark></h1>
+          <p>Games and toys you play with your bare hands. Point a camera at yourself or at a projected wall, and the browser does the rest. Nothing to install.</p>
+          <div class="hero-actions">
+            <a class="cta" href="manual.html">Read the 2 minute manual</a>
+            <a class="text-link" href="#projects">or jump straight in</a>
           </div>
         </div>
-
-        <!-- Neon Marker -->
-        <a href="neon-marker.html" class="project-card"
-          style="--card-glow: rgba(255,45,120,0.12); --card-border-hover: rgba(255,45,120,0.3); --card-shadow-color: rgba(255,45,120,0.1);">
-          <div class="card-icon-row">
-            <div class="card-icon" style="background: linear-gradient(135deg, rgba(255,45,120,0.15), rgba(255,45,120,0.05));">
-              <i data-lucide="pen-tool" style="width:22px;height:22px;color:var(--accent-magenta);"></i>
-            </div>
-            <div class="card-live-dot"></div>
-          </div>
-          <div class="card-title">Neon Marker</div>
-          <p class="card-desc">Turn any large pen or marker into a glowing neon crayon on your TV or projector. Draw with real-world objects.</p>
-          <div class="card-tags">
-            <span class="card-tag">Color Track</span>
-            <span class="card-tag">Homography</span>
-            <span class="card-tag">Neon Glow</span>
-          </div>
-          <div class="card-footer">
-            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Open</span>
-            <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('neonmarker')">About</button>
-          </div>
-        </a>
-
-        <!-- Shadow Play -->
-        <a href="shadow-play.html" class="project-card"
-          style="--card-glow: rgba(168,85,247,0.12); --card-border-hover: rgba(168,85,247,0.3); --card-shadow-color: rgba(168,85,247,0.1);">
-          <div class="card-icon-row">
-            <div class="card-icon" style="background: linear-gradient(135deg, rgba(168,85,247,0.15), rgba(168,85,247,0.05));">
-              <i data-lucide="hand" style="width:22px;height:22px;color:var(--accent-purple);"></i>
-            </div>
-            <div class="card-live-dot"></div>
-          </div>
-          <div class="card-title">Shadow Play</div>
-          <p class="card-desc">Your hand shadow becomes a solid object that pushes and flings physics boxes and balls across the screen.</p>
-          <div class="card-tags">
-            <span class="card-tag">Convex Hull</span>
-            <span class="card-tag">Physics</span>
-            <span class="card-tag">Collision</span>
-          </div>
-          <div class="card-footer">
-            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
-            <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('shadowplay')">About</button>
-          </div>
-        </a>
-
-        <!-- Portal -->
-        <a href="portal.html" class="project-card"
-          style="--card-glow: rgba(99,102,241,0.12); --card-border-hover: rgba(99,102,241,0.3); --card-shadow-color: rgba(99,102,241,0.1);">
-          <div class="card-icon-row">
-            <div class="card-icon" style="background: linear-gradient(135deg, rgba(99,102,241,0.15), rgba(99,102,241,0.05));">
-              <i data-lucide="circle" style="width:22px;height:22px;color:var(--accent-indigo);"></i>
-            </div>
-            <div class="card-live-dot"></div>
-          </div>
-          <div class="card-title">Portal</div>
-          <p class="card-desc">Pinch your fingers to tear open glowing portals on your wall. Peek through into starfields, oceans, and fire.</p>
-          <div class="card-tags">
-            <span class="card-tag">Pinch Gesture</span>
-            <span class="card-tag">4 Worlds</span>
-            <span class="card-tag">Particles</span>
-          </div>
-          <div class="card-footer">
-            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
-            <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('portal')">About</button>
-          </div>
-        </a>
-
-        <!-- Brick Breaker -->
-        <a href="brick-breaker.html" class="project-card"
-          style="--card-glow: rgba(239,68,68,0.12); --card-border-hover: rgba(239,68,68,0.3); --card-shadow-color: rgba(239,68,68,0.1);">
-          <div class="card-icon-row">
-            <div class="card-icon" style="background: linear-gradient(135deg, rgba(239,68,68,0.15), rgba(239,68,68,0.05));">
-              <i data-lucide="grid-3x3" style="width:22px;height:22px;color:var(--accent-red);"></i>
-            </div>
-            <div class="card-live-dot"></div>
-          </div>
-          <div class="card-title">Brick Breaker</div>
-          <p class="card-desc">Classic brick breaker where your hand is the paddle. Smash multi-hit bricks, collect power-ups, level up.</p>
-          <div class="card-tags">
-            <span class="card-tag">Paddle</span>
-            <span class="card-tag">Levels</span>
-            <span class="card-tag">Power-Ups</span>
-          </div>
-          <div class="card-footer">
-            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
-            <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('brickbreaker')">About</button>
-          </div>
-        </a>
-
-        <!-- Light Switch -->
-        <a href="light-switch.html" class="project-card"
-          style="--card-glow: rgba(251,191,36,0.12); --card-border-hover: rgba(251,191,36,0.3); --card-shadow-color: rgba(251,191,36,0.1);">
-          <div class="card-icon-row">
-            <div class="card-icon" style="background: linear-gradient(135deg, rgba(251,191,36,0.15), rgba(251,191,36,0.05));">
-              <i data-lucide="lightbulb" style="width:22px;height:22px;color:var(--accent-amber);"></i>
-            </div>
-            <div class="card-live-dot"></div>
-          </div>
-          <div class="card-title">Light Switch</div>
-          <p class="card-desc">Flick a virtual light switch on your wall with a swipe gesture. Watch the entire room react to your command.</p>
-          <div class="card-tags">
-            <span class="card-tag">Swipe</span>
-            <span class="card-tag">3 Scenes</span>
-            <span class="card-tag">Ambient</span>
-          </div>
-          <div class="card-footer">
-            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
-            <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('lightswitch')">About</button>
-          </div>
-        </a>
-
-        <!-- Hand Drums -->
-        <a href="hand-drums.html" class="project-card"
-          style="--card-glow: rgba(249,115,22,0.12); --card-border-hover: rgba(249,115,22,0.3); --card-shadow-color: rgba(249,115,22,0.1);">
-          <div class="card-icon-row">
-            <div class="card-icon" style="background: linear-gradient(135deg, rgba(249,115,22,0.15), rgba(249,115,22,0.05));">
-              <i data-lucide="music" style="width:22px;height:22px;color:#f97316;"></i>
-            </div>
-            <div class="card-live-dot"></div>
-          </div>
-          <div class="card-title">Hand Drums</div>
-          <p class="card-desc">Hit virtual drum pads projected on your wall to make beats. 3 kits, all fingers tracked, synthesized percussion.</p>
-          <div class="card-tags">
-            <span class="card-tag">Beat Pads</span>
-            <span class="card-tag">3 Kits</span>
-            <span class="card-tag">Web Audio</span>
-          </div>
-          <div class="card-footer">
-            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
-            <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('handdrums')">About</button>
-          </div>
-        </a>
-
-        <!-- Virtual Window -->
-        <a href="virtual-window.html" class="project-card"
-          style="--card-glow: rgba(56,189,248,0.12); --card-border-hover: rgba(56,189,248,0.3); --card-shadow-color: rgba(56,189,248,0.1);">
-          <div class="card-icon-row">
-            <div class="card-icon" style="background: linear-gradient(135deg, rgba(56,189,248,0.15), rgba(56,189,248,0.05));">
-              <i data-lucide="app-window" style="width:22px;height:22px;color:#38bdf8;"></i>
-            </div>
-            <div class="card-live-dot"></div>
-          </div>
-          <div class="card-title">Virtual Window</div>
-          <p class="card-desc">Project a window onto a blank wall. See rainy cities, sunset beaches, deep space, or winter wonderlands outside.</p>
-          <div class="card-tags">
-            <span class="card-tag">4 Scenes</span>
-            <span class="card-tag">Curtains</span>
-            <span class="card-tag">Glass Wipe</span>
-          </div>
-          <div class="card-footer">
-            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
-            <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('virtualwindow')">About</button>
-          </div>
-        </a>
-
-        <!-- Wall Weather -->
-        <a href="wall-weather.html" class="project-card"
-          style="--card-glow: rgba(96,165,250,0.12); --card-border-hover: rgba(96,165,250,0.3); --card-shadow-color: rgba(96,165,250,0.1);">
-          <div class="card-icon-row">
-            <div class="card-icon" style="background: linear-gradient(135deg, rgba(96,165,250,0.15), rgba(96,165,250,0.05));">
-              <i data-lucide="cloud-rain" style="width:22px;height:22px;color:#60a5fa;"></i>
-            </div>
-            <div class="card-live-dot"></div>
-          </div>
-          <div class="card-title">Wall Weather</div>
-          <p class="card-desc">Your wall comes alive with weather. Rain streams down, lightning strikes, snow accumulates, auroras dance.</p>
-          <div class="card-tags">
-            <span class="card-tag">5 Modes</span>
-            <span class="card-tag">Lightning</span>
-            <span class="card-tag">Aurora</span>
-          </div>
-          <div class="card-footer">
-            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
-            <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('wallweather')">About</button>
-          </div>
-        </a>
-
-        <!-- Fireplace -->
-        <a href="fireplace.html" class="project-card"
-          style="--card-glow: rgba(251,146,60,0.12); --card-border-hover: rgba(251,146,60,0.3); --card-shadow-color: rgba(251,146,60,0.1);">
-          <div class="card-icon-row">
-            <div class="card-icon" style="background: linear-gradient(135deg, rgba(251,146,60,0.15), rgba(251,146,60,0.05));">
-              <i data-lucide="flame" style="width:22px;height:22px;color:#fb923c;"></i>
-            </div>
-            <div class="card-live-dot"></div>
-          </div>
-          <div class="card-title">Fireplace</div>
-          <p class="card-desc">A crackling fireplace on your wall. Raise your hand to grow the flames, pinch to toss in a log. Ambient warmth glow.</p>
-          <div class="card-tags">
-            <span class="card-tag">Fire Particles</span>
-            <span class="card-tag">Logs</span>
-            <span class="card-tag">Ambient Glow</span>
-          </div>
-          <div class="card-footer">
-            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
-            <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('fireplace')">About</button>
-          </div>
-        </a>
-
-        <!-- Projected Shelf -->
-        <a href="projected-shelf.html" class="project-card"
-          style="--card-glow: rgba(168,85,247,0.12); --card-border-hover: rgba(168,85,247,0.3); --card-shadow-color: rgba(168,85,247,0.1);">
-          <div class="card-icon-row">
-            <div class="card-icon" style="background: linear-gradient(135deg, rgba(168,85,247,0.15), rgba(168,85,247,0.05));">
-              <i data-lucide="book-open" style="width:22px;height:22px;color:#a855f7;"></i>
-            </div>
-            <div class="card-live-dot"></div>
-          </div>
-          <div class="card-title">Projected Shelf</div>
-          <p class="card-desc">Project shelves with objects onto a bare wall. Grab books, trophies, and vases. Rearrange or knock them off.</p>
-          <div class="card-tags">
-            <span class="card-tag">Grab Physics</span>
-            <span class="card-tag">12 Objects</span>
-            <span class="card-tag">3 Styles</span>
-          </div>
-          <div class="card-footer">
-            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
-            <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('projectedshelf')">About</button>
-          </div>
-        </a>
-
-        <!-- Wall Graffiti -->
-        <a href="wall-graffiti.html" class="project-card"
-          style="--card-glow: rgba(239,68,68,0.12); --card-border-hover: rgba(239,68,68,0.3); --card-shadow-color: rgba(239,68,68,0.1);">
-          <div class="card-icon-row">
-            <div class="card-icon" style="background: linear-gradient(135deg, rgba(239,68,68,0.15), rgba(239,68,68,0.05));">
-              <i data-lucide="spray-can" style="width:22px;height:22px;color:#ef4444;"></i>
-            </div>
-            <div class="card-live-dot"></div>
-          </div>
-          <div class="card-title">Wall Graffiti</div>
-          <p class="card-desc">Your hand becomes a spray can. Paint on your wall with stencils, drips, and layered colors. Shake to rattle the can.</p>
-          <div class="card-tags">
-            <span class="card-tag">Spray Paint</span>
-            <span class="card-tag">Stencils</span>
-            <span class="card-tag">Drips</span>
-          </div>
-          <div class="card-footer">
-            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
-            <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('wallgraffiti')">About</button>
-          </div>
-        </a>
-
-        <!-- Climbing Wall -->
-        <a href="climbing-wall.html" class="project-card"
-          style="--card-glow: rgba(16,185,129,0.12); --card-border-hover: rgba(16,185,129,0.3); --card-shadow-color: rgba(16,185,129,0.1);">
-          <div class="card-icon-row">
-            <div class="card-icon" style="background: linear-gradient(135deg, rgba(16,185,129,0.15), rgba(16,185,129,0.05));">
-              <i data-lucide="mountain" style="width:22px;height:22px;color:#10b981;"></i>
-            </div>
-            <div class="card-live-dot"></div>
-          </div>
-          <div class="card-title">Climbing Wall</div>
-          <p class="card-desc">Holds appear on your wall. Reach for them to complete routes. Timed challenges with procedurally generated paths.</p>
-          <div class="card-tags">
-            <span class="card-tag">Routes</span>
-            <span class="card-tag">Timer</span>
-            <span class="card-tag">3 Difficulties</span>
-          </div>
-          <div class="card-footer">
-            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
-            <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('climbingwall')">About</button>
-          </div>
-        </a>
-
-        <!-- Reactive Wallpaper -->
-        <a href="reactive-wallpaper.html" class="project-card"
-          style="--card-glow: rgba(99,102,241,0.12); --card-border-hover: rgba(99,102,241,0.3); --card-shadow-color: rgba(99,102,241,0.1);">
-          <div class="card-icon-row">
-            <div class="card-icon" style="background: linear-gradient(135deg, rgba(99,102,241,0.15), rgba(99,102,241,0.05));">
-              <i data-lucide="waves" style="width:22px;height:22px;color:#6366f1;"></i>
-            </div>
-            <div class="card-live-dot"></div>
-          </div>
-          <div class="card-title">Reactive Wallpaper</div>
-          <p class="card-desc">Your wall shifts with animated patterns that react to your hands. Waves, geometric tiles, organic blobs, or galaxies.</p>
-          <div class="card-tags">
-            <span class="card-tag">4 Patterns</span>
-            <span class="card-tag">Reactive</span>
-            <span class="card-tag">Ambient</span>
-          </div>
-          <div class="card-footer">
-            <span class="card-play-btn"><i data-lucide="play" style="width:14px;height:14px;"></i> Play</span>
-            <button class="card-about-btn" onclick="event.preventDefault(); event.stopPropagation(); openAbout('reactivewallpaper')">About</button>
-          </div>
-        </a>
-
+        <figure class="toy">
+          <span class="tape" aria-hidden="true"></span>
+          <canvas id="toy" width="640" height="480" aria-label="A small demo: balls that bounce off your cursor"></canvas>
+          <figcaption>Swat the balls with your cursor. On a wall, that’s your hand.</figcaption>
+        </figure>
       </div>
-    </div>
 
-    <!-- Quick Launch -->
-    <div class="quick-launch">
-      <div class="section-label">
-        <i data-lucide="rocket" class="lucide-icon"></i>
-        Quick Launch — Ping Pong
-      </div>
-      <div class="launch-bar">
-        <div class="diff-chips">
-          <button class="diff-chip active" data-level="easy" onclick="selectDifficulty('easy')">Easy</button>
-          <button class="diff-chip" data-level="medium" onclick="selectDifficulty('medium')">Medium</button>
-          <button class="diff-chip" data-level="hard" onclick="selectDifficulty('hard')">Hard</button>
+      <section id="new">
+        <div class="section-head">
+          <div>
+            <h2>New on the wall</h2>
+            <p>Ten fresh builds. They share one camera engine, so they work with a laptop webcam, a phone camera or a calibrated projector.</p>
+          </div>
         </div>
-        <button class="launch-btn" onclick="startGameFromLanding()">
-          <i data-lucide="play" style="width:18px;height:18px;"></i>
-          Launch Ping Pong
-        </button>
-      </div>
-    </div>
+        <ul class="notes big" id="new-notes"></ul>
+      </section>
 
+      <section id="projects">
+        <div class="section-head">
+          <div>
+            <h2>The whole collection</h2>
+            <p>Every one of them also works with a mouse, so you can try before you set anything up.</p>
+          </div>
+          <div class="filter" role="group" aria-label="Filter projects" id="filter"></div>
+        </div>
+        <ul class="notes" id="all-notes"></ul>
+      </section>
+
+      <section id="how" class="explain">
+        <svg viewBox="0 0 560 360" role="img" aria-label="A projector lights up a wall, a camera watches the wall, and a laptop sits between them.">
+          <g fill="none" stroke="oklch(0.24 0.03 265)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <!-- wall and projected picture -->
+            <line x1="20" y1="20" x2="20" y2="330"/>
+            <path d="M28 70 L28 250" stroke-width="16" stroke="#0b0d16"/>
+            <!-- projector beam -->
+            <path d="M420 150 L36 62 M420 170 L36 258" stroke-dasharray="2 10" stroke="oklch(0.52 0.21 255)"/>
+            <!-- projector -->
+            <rect x="420" y="130" width="92" height="56" rx="12" fill="oklch(0.93 0.13 100)"/>
+            <circle cx="442" cy="158" r="12" fill="#fff"/>
+            <line x1="466" y1="186" x2="466" y2="330"/>
+            <!-- camera -->
+            <rect x="330" y="236" width="64" height="40" rx="10" fill="oklch(0.87 0.1 5)"/>
+            <circle cx="346" cy="256" r="8" fill="#fff"/>
+            <path d="M330 250 L44 110 M330 262 L44 230" stroke-dasharray="10 8" stroke-width="2"/>
+            <line x1="362" y1="276" x2="362" y2="330"/>
+            <!-- laptop -->
+            <path d="M210 300 h96 l12 30 h-120 z" fill="oklch(0.88 0.08 235)"/>
+            <rect x="216" y="246" width="84" height="54" rx="6" fill="#fff"/>
+            <!-- floor -->
+            <line x1="20" y1="330" x2="540" y2="330"/>
+            <!-- hand -->
+            <path d="M70 180 c-6 -22 6 -30 12 -10 c-2 -26 12 -28 14 -4 c2 -20 14 -18 14 2 c4 -14 14 -10 12 6 c-2 26 -12 44 -30 44 c-12 0 -18 -8 -22 -38 z" fill="#fff"/>
+          </g>
+          <g fill="#ffe45c"><circle cx="28" cy="110" r="5"/><circle cx="28" cy="200" r="5" fill="#7fe3a0"/><circle cx="28" cy="150" r="5" fill="#ff8fb1"/></g>
+          <g font-family="Fredoka, sans-serif" font-weight="600" font-size="17" fill="oklch(0.24 0.03 265)">
+            <text x="418" y="118">Projector</text>
+            <text x="330" y="226">Camera</text>
+            <text x="222" y="236">Laptop</text>
+            <text x="50" y="52">Your wall</text>
+          </g>
+        </svg>
+        <div>
+          <h2>How it gets on your wall</h2>
+          <ol>
+            <li><b>The camera watches.</b> Your laptop webcam, a USB camera or your phone sends live video to the browser.</li>
+            <li><b>The laptop finds your hands.</b> A hand tracker marks 21 points on each hand, about 30 times a second, on your own machine.</li>
+            <li><b>The projector paints.</b> It’s just a second screen. Black pixels project nothing, so only the game shows up on the wall.</li>
+          </ol>
+          <a class="text-link" href="manual.html">See the three ways to set it up</a>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>Inspired by the projection mapping builds of @buildwbrendan. Everything runs in your browser. Camera video stays on your devices; the phone link sends it straight from phone to laptop.</p>
+      <p class="contact">Questions or ideas? The code is on <a href="https://github.com/Muqeeth47/projection-mapping">GitHub</a>, or email <a href="mailto:muqeethshaikabdul@gmail.com">muqeethshaikabdul@gmail.com</a>.</p>
+    </footer>
   </div>
 
-  <!-- About Modal -->
-  <div id="about-modal">
-    <div class="about-card">
-      <div class="about-close" onclick="closeAbout()">
-        <i data-lucide="x" style="width:16px;height:16px;"></i>
-      </div>
-      <div class="about-icon" id="about-icon"></div>
-      <h3 class="about-title" id="about-title"></h3>
-      <p class="about-subtitle" id="about-subtitle"></p>
-      <div class="about-body" id="about-body"></div>
-      <div class="about-controls" id="about-controls"></div>
-      <button class="about-play-btn" id="about-play-btn" onclick="playFromAbout()">
-        <i data-lucide="play" style="width:16px;height:16px;"></i> Play Now
-      </button>
-    </div>
-  </div>
-
-  <!-- Game Container (Ping Pong) -->
-  <div id="game-view">
-    <div id="game-container">
-      <div id="loading-overlay">
-        <div class="spinner"></div>
-        <div class="loading-text">STARTING CAMERA...</div>
-        <div class="loading-subtext">Setting up hand tracker</div>
-      </div>
-    </div>
-
-    <div class="controls-bar">
-      <div class="hud-stat">
-        <span class="label">High</span>
-        <span class="value" id="high-score-display">0</span>
-      </div>
-      <div class="hud-stat">
-        <span class="label">Score</span>
-        <span class="value" id="live-bounces-display">0</span>
-      </div>
-      <div class="hud-stat" id="shield-stat-container">
-        <span class="label">Shield</span>
-        <span class="value" id="shield-display" style="color: var(--accent-green);">ACTIVE</span>
-      </div>
-      <div class="hud-stat">
-        <span class="label">Mode</span>
-        <span class="value" id="mode-display" style="color: var(--accent-cyan);">EASY</span>
-      </div>
-      <div class="btn-group">
-        <button class="action-btn" id="pause-btn" onclick="togglePause()" title="Pause / Resume">
-          <i data-lucide="pause" class="lucide-icon" id="pause-icon"></i>
-          <span id="pause-text">Pause</span>
-        </button>
-        <button class="action-btn" id="audio-toggle-btn" onclick="toggleAudio()" title="Sound Toggle">
-          <i data-lucide="volume-2" class="lucide-icon" id="audio-icon"></i>
-          <span id="audio-text">Sound</span>
-        </button>
-        <button class="action-btn" id="home-btn" onclick="navigateToTab('home')" title="Menu">
-          <i data-lucide="home" class="lucide-icon"></i>
-          <span>Menu</span>
-        </button>
-        <button class="action-btn" id="reset-btn" onclick="manualReset()" title="Reset">
-          <i data-lucide="rotate-ccw" class="lucide-icon"></i>
-          <span>Reset</span>
-        </button>
-      </div>
-    </div>
-
-    <div class="instructions-card">
-      <div class="instruction-item">
-        <i data-lucide="hand" class="lucide-icon"></i>
-        <span>Hold your hand up to the camera</span>
-      </div>
-      <div class="instruction-item">
-        <i data-lucide="circle-dot" class="lucide-icon"></i>
-        <span>Hit the ball with your hand or fingers</span>
-      </div>
-      <div class="instruction-item">
-        <span class="key-badge">Space</span>
-        <span>Reset / Start</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===== SCRIPTS ===== -->
+  <script src="core/projects.js"></script>
   <script>
-    // ===== ANIMATED PARTICLE BACKGROUND =====
-    (function() {
-      const c = document.getElementById('bg-canvas');
-      const ctx = c.getContext('2d');
-      let W, H, particles = [], mouse = { x: -1000, y: -1000 };
+    'use strict';
+    const GROUPS = window.LAB_GROUPS, PROJECTS = window.LAB_PROJECTS; // see core/projects.js
 
-      function resize() {
-        W = c.width = window.innerWidth;
-        H = c.height = window.innerHeight;
+    function noteHtml(p) {
+      return '<li data-group="' + p.group + '"><a class="note tone-' + p.group + '" href="' + p.href + '">' +
+        '<i data-lucide="' + p.icon + '"></i><h3>' + p.name + '</h3><p>' + p.line + '</p><p class="how">' + p.how + '</p></a></li>';
+    }
+    document.getElementById('new-notes').innerHTML = PROJECTS.filter(p => p.isNew).map(noteHtml).join('');
+    document.getElementById('all-notes').innerHTML = PROJECTS.filter(p => !p.isNew).map(noteHtml).join('');
+
+    // Filter chips. The choice is kept in the URL hash so a reload or a shared link keeps it.
+    const filterEl = document.getElementById('filter');
+    filterEl.innerHTML = '<button data-group="all">All</button>' + Object.keys(GROUPS).map(k =>
+      '<button data-group="' + k + '"><i style="--dot:' + GROUPS[k].dot + '"></i>' + GROUPS[k].label + '</button>').join('');
+    function applyFilter(group) {
+      filterEl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.group === group)));
+      document.querySelectorAll('#all-notes li').forEach(li => { li.hidden = group !== 'all' && li.dataset.group !== group; });
+    }
+    filterEl.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      applyFilter(b.dataset.group);
+      history.replaceState(null, '', b.dataset.group === 'all' ? location.pathname : '#show-' + b.dataset.group);
+    });
+    const fromHash = location.hash.replace('#show-', '');
+    applyFilter(GROUPS[fromHash] ? fromHash : 'all');
+    // Old links to the built-in game still work.
+    if (location.hash === '#/pingpong') location.replace('ping-pong.html');
+
+    if (window.lucide) lucide.createIcons();
+
+    // ---------------------------------------------------------------- the toy in the hero
+    (function toy() {
+      const canvas = document.getElementById('toy');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      const COLORS = ['#ffe45c', '#ff8fb1', '#7cc4ff', '#7fe3a0', '#ffb061'];
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const balls = COLORS.concat(COLORS.slice(0, 2)).map((color, i) => ({
+        x: 80 + i * 75, y: 90 + (i % 3) * 70, vx: (i % 2 ? 1 : -1) * (60 + i * 14), vy: 0, r: 18 + (i % 3) * 7, color
+      }));
+      const bat = { x: W / 2, y: H * 0.7, px: W / 2, py: H * 0.7, r: 44, live: false, seen: 0 };
+
+      function toLocal(e) {
+        const r = canvas.getBoundingClientRect();
+        bat.x = (e.clientX - r.left) / r.width * W;
+        bat.y = (e.clientY - r.top) / r.height * H;
+        bat.live = true;
+        bat.seen = performance.now();
       }
-      window.addEventListener('resize', resize);
-      resize();
+      canvas.addEventListener('pointermove', toLocal);
+      canvas.addEventListener('pointerdown', toLocal);
+      canvas.addEventListener('pointerleave', () => { bat.live = false; });
 
-      for (let i = 0; i < 80; i++) {
-        particles.push({
-          x: Math.random() * W, y: Math.random() * H,
-          vx: (Math.random() - 0.5) * 0.3, vy: (Math.random() - 0.5) * 0.3,
-          r: Math.random() * 1.5 + 0.5,
-          hue: Math.random() * 60 + 180
-        });
-      }
-
-      document.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
-
-      function draw() {
-        ctx.clearRect(0, 0, W, H);
-        for (let p of particles) {
-          p.x += p.vx; p.y += p.vy;
-          if (p.x < 0) p.x = W; if (p.x > W) p.x = 0;
-          if (p.y < 0) p.y = H; if (p.y > H) p.y = 0;
-
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fillStyle = `hsla(${p.hue}, 60%, 55%, 0.2)`;
-          ctx.fill();
+      let last = performance.now();
+      function frame(now) {
+        const dt = Math.min(0.033, (now - last) / 1000);
+        last = now;
+        // Nobody playing? A ghost hand wanders about so the balls stay lively.
+        if (!bat.live || now - bat.seen > 2500) {
+          bat.x = W / 2 + Math.sin(now * 0.0011) * W * 0.34;
+          bat.y = H * 0.66 + Math.sin(now * 0.0017) * H * 0.2;
         }
+        const bvx = (bat.x - bat.px) / dt, bvy = (bat.y - bat.py) / dt;
+        bat.px = bat.x; bat.py = bat.y;
 
-        for (let i = 0; i < particles.length; i++) {
-          for (let j = i + 1; j < particles.length; j++) {
-            const dx = particles[i].x - particles[j].x;
-            const dy = particles[i].y - particles[j].y;
-            const d = Math.sqrt(dx * dx + dy * dy);
-            if (d < 120) {
-              ctx.beginPath();
-              ctx.moveTo(particles[i].x, particles[i].y);
-              ctx.lineTo(particles[j].x, particles[j].y);
-              ctx.strokeStyle = `rgba(8, 145, 178, ${0.08 * (1 - d / 120)})`;
-              ctx.lineWidth = 0.5;
-              ctx.stroke();
-            }
+        for (const b of balls) {
+          b.vy += 520 * dt;
+          b.x += b.vx * dt; b.y += b.vy * dt;
+          if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx) * 0.9; }
+          if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx) * 0.9; }
+          if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy) * 0.9; }
+          if (b.y > H - b.r) { b.y = H - b.r; b.vy = -Math.abs(b.vy) * 0.86; b.vx *= 0.99; }
+          const dx = b.x - bat.x, dy = b.y - bat.y, d = Math.hypot(dx, dy), min = b.r + bat.r;
+          if (d < min && d > 0.01) {
+            const nx = dx / d, ny = dy / d;
+            b.x = bat.x + nx * min; b.y = bat.y + ny * min;
+            const rel = (b.vx - bvx) * nx + (b.vy - bvy) * ny;
+            if (rel < 0) { b.vx -= 1.8 * rel * nx; b.vy -= 1.8 * rel * ny; }
           }
+          const sp = Math.hypot(b.vx, b.vy);
+          if (sp > 1100) { b.vx *= 1100 / sp; b.vy *= 1100 / sp; }
         }
-        requestAnimationFrame(draw);
+
+        ctx.fillStyle = '#0b0d16';
+        ctx.fillRect(0, 0, W, H);
+        for (const b of balls) {
+          ctx.fillStyle = b.color;
+          ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.55)';
+          ctx.beginPath(); ctx.arc(b.x - b.r * 0.32, b.y - b.r * 0.32, b.r * 0.22, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(bat.x, bat.y, bat.r, 0, Math.PI * 2); ctx.stroke();
+        if (!still) requestAnimationFrame(frame);
       }
-      draw();
+      requestAnimationFrame(frame);
     })();
-
-    // ===== CARD GLOW FOLLOW MOUSE =====
-    document.querySelectorAll('.project-card').forEach(card => {
-      card.addEventListener('mousemove', e => {
-        const rect = card.getBoundingClientRect();
-        card.style.setProperty('--glow-x', ((e.clientX - rect.left) / rect.width * 100) + '%');
-        card.style.setProperty('--glow-y', ((e.clientY - rect.top) / rect.height * 100) + '%');
-      });
-    });
-
-    // ===== ABOUT MODAL DATA =====
-    const aboutData = {
-      pingpong: {
-        icon: '<i data-lucide="activity" style="width:26px;height:26px;color:var(--accent-cyan);"></i>',
-        iconBg: 'linear-gradient(135deg, rgba(0,212,255,0.2), rgba(0,212,255,0.05))',
-        title: 'Ping Pong',
-        subtitle: 'AR Hand Keep-Up Game',
-        body: '<strong>How it works:</strong> Google MediaPipe Hands tracks 21 3D joints on each hand at 60 FPS. The ball bounces off any finger or palm landmark using Euclidean distance collision. Bring both hands close together for a two-hand power smash that launches the ball at 135% speed.<br><br><strong>Features:</strong> 3 difficulty levels, power-ups (shield, slow-mo, multi-ball), harmonic chord sounds on 5-hit streaks via Web Audio API, particle explosions, and persistent high scores.',
-        controls: '<div class="about-controls-title">Controls</div>Hold 1 or 2 hands up to the camera. Hit the ball with any part of your hand. Press Space to reset. P to pause. Sound toggle in the HUD.',
-        href: '#/pingpong',
-        btnFrom: '#00d4ff', btnTo: '#0284c7',
-        isHash: true
-      },
-      neonmarker: {
-        icon: '<i data-lucide="pen-tool" style="width:26px;height:26px;color:var(--accent-magenta);"></i>',
-        iconBg: 'linear-gradient(135deg, rgba(255,45,120,0.2), rgba(255,45,120,0.05))',
-        title: 'Neon Marker',
-        subtitle: 'Smart Wall Drawing with Physical Pen Tracking',
-        body: '<strong>How it works:</strong> Uses color segmentation to track the tip of a real pen or marker by its color. A 4-point homography calibration maps your camera angle to the screen. Hover = laser guide. Touch = neon glow stroke.<br><br><strong>Features:</strong> Multiple neon colors, adjustable pen width, eraser mode, undo, clear canvas, side-monitor preview mode, and WebRTC phone camera streaming.',
-        controls: '<div class="about-controls-title">Controls</div>Hold a distinctly-colored pen/marker in front of the camera. Calibrate 4 screen corners. Draw by touching the pen tip to a surface. Hover to see the laser guide.',
-        href: 'neon-marker.html',
-        btnFrom: '#ff2d78', btnTo: '#c2185b',
-        isHash: false
-      },
-      shadowplay: {
-        icon: '<i data-lucide="hand" style="width:26px;height:26px;color:var(--accent-purple);"></i>',
-        iconBg: 'linear-gradient(135deg, rgba(168,85,247,0.2), rgba(168,85,247,0.05))',
-        title: 'Shadow Play',
-        subtitle: 'Hand Shadow Physics Playground',
-        body: '<strong>How it works:</strong> Your hand\'s silhouette is computed as a convex hull polygon from all 21 MediaPipe landmarks. Physics objects (boxes with rotation and balls) are spawned on screen. When your shadow overlaps them, they get pushed away with velocity transfer from your hand movement.<br><br><strong>Features:</strong> Andrew\'s monotone chain convex hull, 2D gravity + bounce physics, point-in-polygon ray casting, polygon-circle overlap, up to 60 objects, collision sounds.',
-        controls: '<div class="about-controls-title">Controls</div>Wave your hand to push objects. Use toolbar buttons to spawn Boxes, Balls, or Mix. Toggle gravity. C to clear. F for fullscreen.',
-        href: 'shadow-play.html',
-        btnFrom: '#a855f7', btnTo: '#7c3aed',
-        isHash: false
-      },
-      portal: {
-        icon: '<i data-lucide="circle" style="width:26px;height:26px;color:var(--accent-indigo);"></i>',
-        iconBg: 'linear-gradient(135deg, rgba(99,102,241,0.2), rgba(99,102,241,0.05))',
-        title: 'Portal',
-        subtitle: 'Pinch-to-Open Dimensional Portals',
-        body: '<strong>How it works:</strong> Pinch your thumb and index finger together (distance < 50px) to tear open a glowing portal at your hand position. The portal reveals one of 4 procedural inner worlds: a starfield with nebula, a deep ocean with fish, an inferno with fire particles, or a Matrix-style green rain.<br><br><strong>Features:</strong> Up to 3 simultaneous portals, wobbling ring animation, swirl particles spiraling inward, ambient particle gravity, ripple effects, portal open/close frequency sweep audio.',
-        controls: '<div class="about-controls-title">Controls</div>Pinch fingers to open/close portals. Use theme buttons (Blue/Orange/Green) to change colors. Cycle inner worlds with the World button. F for fullscreen.',
-        href: 'portal.html',
-        btnFrom: '#6366f1', btnTo: '#4338ca',
-        isHash: false
-      },
-      brickbreaker: {
-        icon: '<i data-lucide="grid-3x3" style="width:26px;height:26px;color:var(--accent-red);"></i>',
-        iconBg: 'linear-gradient(135deg, rgba(239,68,68,0.2), rgba(239,68,68,0.05))',
-        title: 'Brick Breaker',
-        subtitle: 'Hand-Controlled Paddle Game',
-        body: '<strong>How it works:</strong> Your palm center (MediaPipe landmark 9, mirrored) controls the paddle X position. The ball bounces off walls, ceiling, and your paddle. Deflection angle is based on where the ball hits the paddle. Break all bricks to advance levels.<br><br><strong>Features:</strong> Multi-hit bricks (2-3 HP with crack indicators), 3 power-ups (Wide Paddle, Slow Ball, +1 Life, 15% drop rate), progressive difficulty (more rows, faster ball, smaller paddle), particle effects on break, mouse fallback.',
-        controls: '<div class="about-controls-title">Controls</div>Move your hand to control the paddle. Ball launches automatically. Space for new game. P to pause. Mouse works as fallback.',
-        href: 'brick-breaker.html',
-        btnFrom: '#ef4444', btnTo: '#dc2626',
-        isHash: false
-      },
-      lightswitch: {
-        icon: '<i data-lucide="lightbulb" style="width:26px;height:26px;color:var(--accent-amber);"></i>',
-        iconBg: 'linear-gradient(135deg, rgba(251,191,36,0.2), rgba(251,191,36,0.05))',
-        title: 'Light Switch',
-        subtitle: 'Flick the Light On and Off',
-        body: '<strong>How it works:</strong> Tracks your index finger Y-position over 8 frames. When near the switch plate and a fast vertical swipe is detected, the switch flicks. Swipe up = lights ON, swipe down = lights OFF. The entire room transitions smoothly between dark and lit states.<br><br><strong>Features:</strong> 3 room scenes (Bedroom with moonlight, Hallway with door, Studio with monitor glow), animated ceiling light cone, floating dust particles, mechanical click + electrical hum audio, mouse click fallback.',
-        controls: '<div class="about-controls-title">Controls</div>Swipe up/down near the switch to toggle. Click the switch with mouse. 1/2/3 keys for scenes. S to toggle. F for fullscreen.',
-        href: 'light-switch.html',
-        btnFrom: '#fbbf24', btnTo: '#d97706',
-        isHash: false
-      }
-    };
-
-    aboutData.handdrums = {
-      icon: '<i data-lucide="music" style="width:26px;height:26px;color:#f97316;"></i>',
-      iconBg: 'linear-gradient(135deg, rgba(249,115,22,0.2), rgba(249,115,22,0.05))',
-      title: 'Hand Drums',
-      subtitle: 'Virtual Beat Pad with Hand Tracking',
-      body: '<strong>How it works:</strong> A grid of drum pads fills the screen. MediaPipe tracks all 5 fingertips on each hand. When any finger enters a pad, it triggers a synthesized drum sound via Web Audio API. Each finger is tracked independently, so you can play rapid patterns with all 10 fingers.<br><br><strong>Features:</strong> 3 sound kits (Classic, Electronic, Lo-Fi) with 9 unique sounds each, all synthesized in real-time. Adjustable grid layouts (3x3, 2x4, 4x2). Particle bursts and ripple animations on hit. Keyboard shortcuts 1-9 as fallback.',
-      controls: '<div class="about-controls-title">Controls</div>Hit pads with your fingertips. All 10 fingers are tracked. Switch kits with toolbar buttons. Press 1-9 keys as fallback. Click/tap pads with mouse.',
-      href: 'hand-drums.html',
-      btnFrom: '#f97316', btnTo: '#ea580c',
-      isHash: false
-    };
-
-    aboutData.virtualwindow = {
-      icon: '<i data-lucide="layout-grid" style="width:26px;height:26px;color:#38bdf8;"></i>',
-      iconBg: 'linear-gradient(135deg, rgba(56,189,248,0.2), rgba(56,189,248,0.05))',
-      title: 'Virtual Window',
-      subtitle: 'Scenic Window with Curtains',
-      body: '<strong>How it works:</strong> A window frame with cross dividers is drawn on screen, revealing one of 4 procedural scenes: Rain City (buildings, rain, glass streaks), Beach (sunset, waves, palm trees), Space (nebula, stars, earth arc), or Snow (hills, trees, drifting snowflakes). Swipe to change scenes, pinch to open/close curtains.<br><br><strong>Features:</strong> Animated curtains with fold detail, hand-wipe glass effect in rain scene, transition audio, keyboard shortcuts 1-4 for scenes.',
-      controls: '<div class="about-controls-title">Controls</div>Swipe left/right to change scenes. Pinch to toggle curtains. Wipe the glass in rain mode. Press 1-4 or C for curtains.',
-      href: 'virtual-window.html',
-      btnFrom: '#38bdf8', btnTo: '#0284c7',
-      isHash: false
-    };
-
-    aboutData.wallweather = {
-      icon: '<i data-lucide="cloud-rain" style="width:26px;height:26px;color:#60a5fa;"></i>',
-      iconBg: 'linear-gradient(135deg, rgba(96,165,250,0.2), rgba(96,165,250,0.05))',
-      title: 'Wall Weather',
-      subtitle: 'Immersive Weather on Your Wall',
-      body: '<strong>How it works:</strong> 5 weather modes transform your wall: Rain (300 diagonal raindrops with puddle ripples), Thunder (rain + forked lightning + white flash), Snow (250 snowflakes with drift and accumulation), Sunny (animated sun with rays, clouds, birds), Aurora (starfield with 5 animated ribbons + tree silhouettes).<br><br><strong>Features:</strong> Hand repulsion pushes rain/snow particles away, swipe up/down to cycle weather, ambient audio loops, clouds, and atmospheric effects.',
-      controls: '<div class="about-controls-title">Controls</div>Move your hand to push rain/snow. Swipe up/down to cycle weather. Use toolbar buttons. Each mode has ambient sound.',
-      href: 'wall-weather.html',
-      btnFrom: '#60a5fa', btnTo: '#3b82f6',
-      isHash: false
-    };
-
-    aboutData.fireplace = {
-      icon: '<i data-lucide="flame" style="width:26px;height:26px;color:#f97316;"></i>',
-      iconBg: 'linear-gradient(135deg, rgba(249,115,22,0.2), rgba(249,115,22,0.05))',
-      title: 'Fireplace',
-      subtitle: 'Cozy Projected Fireplace',
-      body: '<strong>How it works:</strong> A brick fireplace with realistic fire particles (up to 600), logs, embers, and smoke. Fire follows a yellow→orange→red lifecycle. Move your hand up/down to control flame intensity. Pinch to add a log. Wave to blow the flames.<br><br><strong>Features:</strong> 3 flame levels (Low/Medium/High), ambient wall glow with noise-driven flicker, crackling audio with pop sounds, log thud on add, fullscreen mode.',
-      controls: '<div class="about-controls-title">Controls</div>Raise/lower hand to control flame height. Pinch to add a log. Wave to blow flames. Use toolbar for flame levels.',
-      href: 'fireplace.html',
-      btnFrom: '#f97316', btnTo: '#ea580c',
-      isHash: false
-    };
-
-    aboutData.projectedshelf = {
-      icon: '<i data-lucide="book-open" style="width:26px;height:26px;color:#a78bfa;"></i>',
-      iconBg: 'linear-gradient(135deg, rgba(167,139,250,0.2), rgba(167,139,250,0.05))',
-      title: 'Projected Shelf',
-      subtitle: 'Interactive Shelf with Physics Objects',
-      body: '<strong>How it works:</strong> 4 shelves with 12 objects (books, trophies, plants, frames, clock, vases). Full 2D physics: gravity, friction, bounce, object-to-object collision. Pinch to grab objects, drag them around, and throw with velocity. Objects land on shelves realistically.<br><br><strong>Features:</strong> 3 visual styles (Modern, Rustic, Neon), shelf landing physics, throw velocity, audio feedback (thud, clink, whoosh), reset button.',
-      controls: '<div class="about-controls-title">Controls</div>Pinch to grab objects. Drag and release to throw. Objects bounce and land on shelves. Switch styles with toolbar.',
-      href: 'projected-shelf.html',
-      btnFrom: '#a78bfa', btnTo: '#7c3aed',
-      isHash: false
-    };
-
-    aboutData.wallgraffiti = {
-      icon: '<i data-lucide="spray-can" style="width:26px;height:26px;color:#fb923c;"></i>',
-      iconBg: 'linear-gradient(135deg, rgba(251,146,60,0.2), rgba(251,146,60,0.05))',
-      title: 'Wall Graffiti',
-      subtitle: 'Spray Paint Your Wall',
-      body: '<strong>How it works:</strong> A procedural brick wall texture fills the screen. Make a fist (fingertips below MCPs) to spray paint with a gaussian spread pattern. Paint drips down from heavy spray areas. Shake your hand to switch colors with a rattle sound.<br><br><strong>Features:</strong> 5 spray colors, 3 brush sizes, 4 stencil shapes (star, circle, arrow, heart), offscreen paint buffer, spray hiss audio, clear button.',
-      controls: '<div class="about-controls-title">Controls</div>Make a fist to spray. Move fist to paint. Shake hand to rattle. Use toolbar for colors, sizes, and stencils. Toggle stencil mode.',
-      href: 'wall-graffiti.html',
-      btnFrom: '#fb923c', btnTo: '#ea580c',
-      isHash: false
-    };
-
-    aboutData.climbingwall = {
-      icon: '<i data-lucide="mountain" style="width:26px;height:26px;color:#34d399;"></i>',
-      iconBg: 'linear-gradient(135deg, rgba(52,211,153,0.2), rgba(52,211,153,0.05))',
-      title: 'Climbing Wall',
-      subtitle: 'Virtual Rock Climbing Challenge',
-      body: '<strong>How it works:</strong> Procedurally generated climbing routes with 12/16/20 holds depending on difficulty. 3 hold types: jug (easy grip), crimp (small), sloper (angled). Grab holds sequentially — the next 3 pulse to guide you. Timer tracks your ascent. Celebration particles and fanfare on completion.<br><br><strong>Features:</strong> 3 difficulty levels (Easy/Medium/Hard), sequential grab mechanic, pre-rendered wall texture, timer, route generator, fullscreen mode.',
-      controls: '<div class="about-controls-title">Controls</div>Pinch near a hold to grab it. Follow the pulsing holds upward. Complete the route as fast as you can. New Route for a fresh challenge.',
-      href: 'climbing-wall.html',
-      btnFrom: '#34d399', btnTo: '#059669',
-      isHash: false
-    };
-
-    aboutData.reactivewallpaper = {
-      icon: '<i data-lucide="waves" style="width:26px;height:26px;color:#c084fc;"></i>',
-      iconBg: 'linear-gradient(135deg, rgba(192,132,252,0.2), rgba(192,132,252,0.05))',
-      title: 'Reactive Wallpaper',
-      subtitle: 'Hand-Reactive Living Wallpaper',
-      body: '<strong>How it works:</strong> 4 generative patterns fill your wall: Sine Waves (flowing wave field), Geometric (hexagonal tessellation), Organic (Perlin noise blobs), Galaxy (spiral particle system). Your hand distorts the pattern around it — open palm creates ripples, fist compresses the effect.<br><br><strong>Features:</strong> HSB color mode, hand distortion/ripple effects, speed toggle, ambient drone oscillator, fullscreen mode. Each pattern responds differently to hand proximity.',
-      controls: '<div class="about-controls-title">Controls</div>Move hand to distort patterns. Open palm = ripple. Fist = compress. Use toolbar to switch patterns. Toggle speed.',
-      href: 'reactive-wallpaper.html',
-      btnFrom: '#c084fc', btnTo: '#9333ea',
-      isHash: false
-    };
-
-    let currentAboutKey = null;
-
-    function openAbout(key) {
-      const d = aboutData[key];
-      if (!d) return;
-      currentAboutKey = key;
-      document.getElementById('about-icon').innerHTML = d.icon;
-      document.getElementById('about-icon').style.background = d.iconBg;
-      document.getElementById('about-title').textContent = d.title;
-      document.getElementById('about-subtitle').textContent = d.subtitle;
-      document.getElementById('about-body').innerHTML = d.body;
-      document.getElementById('about-controls').innerHTML = d.controls;
-      const btn = document.getElementById('about-play-btn');
-      btn.style.setProperty('--btn-from', d.btnFrom);
-      btn.style.setProperty('--btn-to', d.btnTo);
-      document.getElementById('about-modal').classList.add('show');
-      if (window.lucide) lucide.createIcons();
-    }
-
-    function closeAbout() {
-      document.getElementById('about-modal').classList.remove('show');
-      currentAboutKey = null;
-    }
-
-    function playFromAbout() {
-      if (!currentAboutKey) return;
-      const d = aboutData[currentAboutKey];
-      closeAbout();
-      if (d.isHash) {
-        navigateToTab(d.href.replace('#/', ''));
-      } else {
-        window.location.href = d.href;
-      }
-    }
-
-    document.getElementById('about-modal').addEventListener('click', function(e) {
-      if (e.target === this) closeAbout();
-    });
-
-    // ===== ROUTING =====
-    function navigateToTab(tabName, event) {
-      if (event) event.preventDefault();
-      window.location.hash = '/' + tabName;
-      syncRoute();
-    }
-
-    function syncRoute() {
-      const hash = window.location.hash || '#/home';
-      const cleanTab = hash.replace('#/', '') || 'home';
-
-      document.querySelectorAll('.nav-link').forEach(btn => btn.classList.remove('active'));
-      const activeBtn = document.getElementById('tab-' + cleanTab);
-      if (activeBtn) activeBtn.classList.add('active');
-
-      const landing = document.getElementById('landing-screen');
-
-      if (cleanTab === 'home') {
-        if (typeof returnToHome === 'function') returnToHome();
-      } else if (cleanTab === 'pingpong') {
-        if (typeof startGameFromLanding === 'function' && (!window.isGameActive || window.gameOver)) {
-          startGameFromLanding();
-        } else if (landing) {
-          landing.classList.add('hidden');
-        }
-      }
-      if (window.lucide) lucide.createIcons();
-    }
-
-    window.addEventListener('hashchange', syncRoute);
-    window.addEventListener('DOMContentLoaded', () => {
-      syncRoute();
-      if (window.lucide) lucide.createIcons();
-    });
   </script>
-
-  <script src="sketch.js"></script>
 </body>
 </html>

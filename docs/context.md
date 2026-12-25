@@ -1,41 +1,32 @@
-# Hand Play Lab — Architecture & Module Context Documentation
+# Hand Play Lab: module context
 
-This repository contains 14 modular interactive camera-driven games and spatial computing tools running completely client-side in the browser at 60 FPS. All modules use **Google MediaPipe Hands** for hand tracking and **Web Audio API** for synthesized sound — no external assets or server dependencies.
+What every module does and how it works. For the folder layout, the shared engine and how to add a module, read [ARCHITECTURE.md](ARCHITECTURE.md). For what inspired the lab, read [RESEARCH.md](RESEARCH.md). The user-facing guide is `manual.html`.
 
-Inspired by TikTok/YouTube creator **@buildwbrendan** and his interactive projection mapping projects.
+Twenty-four modules plus a projector setup tool, all client-side. Hand tracking is **Google MediaPipe Hands**; sound is synthesised with the **Web Audio API**. Inspired by the interactive projection mapping builds of **@buildwbrendan**.
 
 ---
 
-## 🏠 Hub: Main Landing Page (`index.html`)
+## Hub (`index.html`)
 
-### Design & Layout:
-- **Light theme** — soft gray background (`#f5f7fb`), white frosted-glass nav bar, white cards with subtle shadows.
-- **Animated particle canvas** — 80 floating particles with connection lines drawn between nearby particles (< 120px), rendered on a full-screen `<canvas>` behind all content.
-- **Top navigation** — fixed glassmorphism bar with links to all 14 modules. Teal/purple gradient brand icon.
-- **Hero section** — gradient text title (dark slate → teal → purple), badge, and subtitle.
-- **Project grid** — 14 cards in a responsive 3-column grid (2-col on tablet, 1-col on mobile). Each card has:
-  - Unique accent color via CSS custom properties (`--card-glow`, `--card-border-hover`, `--card-shadow-color`)
-  - Mouse-following radial glow effect (tracks `--glow-x`, `--glow-y` on mousemove)
-  - Staggered `fadeUp` entrance animations (0.1s–0.4s delays)
-  - Play and About buttons
-- **About modal system** — `aboutData` JS object with icon, description, controls, and themed "Play Now" button per module. White card with frosted backdrop.
-- **Quick Launch bar** — difficulty selector (Easy/Medium/Hard chips) + "Launch Ping Pong" button.
+- Light theme, sticky-note wall. Each project is a note; note colour means type (yellow games, pink toys, blue ambience, green tools).
+- Built at load time from the registry in `core/projects.js`. No project markup is written by hand.
+- Filter chips (All, Games, Toys, Ambience, Tools); the choice is kept in the URL hash.
+- The hero holds a small physics toy (balls you swat with the cursor) as a taste of the real thing.
+- Links to `manual.html` (main action) and `projector-setup.html`.
 
-### Routing:
-- Hash-based for Ping Pong: `#/home` (landing), `#/pingpong` (game view)
-- Direct links for all other modules (each is a standalone HTML page)
+## Shared engine (`core/lab-core.js`)
 
-### Shared CDN Stack (all modules):
-- `p5.js 1.9.4` — 2D canvas rendering
-- `@mediapipe/hands` — 21-landmark hand tracking (WASM + WebGL)
-- `@mediapipe/camera_utils` — webcam feed
-- `Lucide Icons` — UI iconography
-- `Google Fonts` — Fredoka (display) + JetBrains Mono (monospace)
+Used by modules 15 to 24 and the setup page. Camera picker, wireless phone camera, mirror or projector mapping, gestures, mouse fallback, sound, and the toolbar extras. Details in ARCHITECTURE.md. Modules 1 to 14 predate it and carry their own MediaPipe setup (mirror mode only).
+
+### CDN stack
+- `p5.js 1.9.4`, `@mediapipe/hands`, `Lucide` icons, Google Fonts (Fredoka, Familjen Grotesk)
+- `@mediapipe/camera_utils` in modules 1 to 14 only
+- `PeerJS` and `qrcode-generator`, loaded on demand for the phone camera
 
 ---
 
 ## 🏓 1. Module: Ping Pong (AR Hand Keep-Up)
-**Route / File:** `/#/pingpong` • [`index.html`](file:///c:/Users/basit/Dropbox/My%20PC%20(LAPTOP-L7PDQOB1)/Downloads/Code/pingpong/index.html) • [`sketch.js`](file:///c:/Users/basit/Dropbox/My%20PC%20(LAPTOP-L7PDQOB1)/Downloads/Code/pingpong/sketch.js)
+**Route / File:** [`ping-pong.html`](../ping-pong.html) • [`modules/ping-pong.js`](../modules/ping-pong.js)
 
 ### How AI Detects the Hands:
 - **Model / Tool:** **Google MediaPipe Hands** (`@mediapipe/hands` v0.4 via WebAssembly SIMD & WebGL).
@@ -47,7 +38,7 @@ Inspired by TikTok/YouTube creator **@buildwbrendan** and his interactive projec
 ---
 
 ## 🖊️ 2. Module: Smart Wall Neon Marker & Giant Pen Tracker
-**Route / File:** [`neon-marker.html`](file:///c:/Users/basit/Dropbox/My%20PC%20(LAPTOP-L7PDQOB1)/Downloads/Code/pingpong/neon-marker.html) • [`neon-marker.js`](file:///c:/Users/basit/Dropbox/My%20PC%20(LAPTOP-L7PDQOB1)/Downloads/Code/pingpong/neon-marker.js) • [`camera-stream.html`](file:///c:/Users/basit/Dropbox/My%20PC%20(LAPTOP-L7PDQOB1)/Downloads/Code/pingpong/camera-stream.html)
+**Route / File:** [`neon-marker.html`](../neon-marker.html)/Downloads/Code/pingpong/neon-marker.html) • [`modules/neon-marker.js`](../modules/neon-marker.js)/Downloads/Code/pingpong/neon-marker.js) • [`phone.html`](../phone.html)/Downloads/Code/pingpong/phone.html)
 
 ### How the Model / Vision Pipeline Detects the 17cm Giant Pen:
 
@@ -85,7 +76,7 @@ Inspired by TikTok/YouTube creator **@buildwbrendan** and his interactive projec
    - High-speed neural object detection model trained to detect bounding boxes of pens/markers in hand.
 
 4. **WebRTC Local Video Ingestion**:
-   - Connects Phone Camera via native USB-C webcam mode or wireless local WebRTC stream ([`camera-stream.html`](file:///c:/Users/basit/Dropbox/My%20PC%20(LAPTOP-L7PDQOB1)/Downloads/Code/pingpong/camera-stream.html)).
+   - Connects Phone Camera via native USB-C webcam mode or wireless local WebRTC stream ([`phone.html`](../phone.html)/Downloads/Code/pingpong/phone.html)).
 
 ### Screen Perspective Calibration:
 - **Homography Matrix ($H$)**: Solves an $8 \times 8$ Direct Linear Transform (DLT) matrix from 4 tapped screen corners:
@@ -95,7 +86,7 @@ Inspired by TikTok/YouTube creator **@buildwbrendan** and his interactive projec
 ---
 
 ## 👤 3. Module: Shadow Play (Hand Shadow Physics)
-**Route / File:** [`shadow-play.html`](shadow-play.html) • [`shadow-play.js`](shadow-play.js)
+**Route / File:** [`shadow-play.html`](../shadow-play.html) • [`modules/shadow-play.js`](../modules/shadow-play.js)
 
 Inspired by @buildwbrendan's "Shadows" series. Your hand's shadow becomes a solid object that pushes physics objects around the screen.
 
@@ -111,7 +102,7 @@ Inspired by @buildwbrendan's "Shadows" series. Your hand's shadow becomes a soli
 ---
 
 ## 🌀 4. Module: Portal (Pinch-to-Open Portals)
-**Route / File:** [`portal.html`](portal.html) • [`portal.js`](portal.js)
+**Route / File:** [`portal.html`](../portal.html) • [`modules/portal.js`](../modules/portal.js)
 
 Inspired by @buildwbrendan's "How I Built a Portal." Pinch your fingers to tear open glowing portals on your wall that reveal other worlds.
 
@@ -130,7 +121,7 @@ Inspired by @buildwbrendan's "How I Built a Portal." Pinch your fingers to tear 
 ---
 
 ## 🧱 5. Module: Brick Breaker (Hand-Controlled Paddle)
-**Route / File:** [`brick-breaker.html`](brick-breaker.html) • [`brick-breaker.js`](brick-breaker.js)
+**Route / File:** [`brick-breaker.html`](../brick-breaker.html) • [`modules/brick-breaker.js`](../modules/brick-breaker.js)
 
 Classic brick breaker where your hand is the paddle. Inspired by @buildwbrendan's projection mapping game.
 
@@ -146,7 +137,7 @@ Classic brick breaker where your hand is the paddle. Inspired by @buildwbrendan'
 ---
 
 ## 💡 6. Module: Light Switch (Flick the Light)
-**Route / File:** [`light-switch.html`](light-switch.html) • [`light-switch.js`](light-switch.js)
+**Route / File:** [`light-switch.html`](../light-switch.html) • [`modules/light-switch.js`](../modules/light-switch.js)
 
 Inspired by @buildwbrendan's "How I Made a Light Switch." A virtual light switch on your wall that you flick with a swipe gesture to turn the room lights on/off.
 
@@ -164,7 +155,7 @@ Inspired by @buildwbrendan's "How I Made a Light Switch." A virtual light switch
 ---
 
 ## 🥁 7. Module: Hand Drums (Virtual Beat Pad)
-**Route / File:** [`hand-drums.html`](hand-drums.html) • [`hand-drums.js`](hand-drums.js)
+**Route / File:** [`hand-drums.html`](../hand-drums.html) • [`modules/hand-drums.js`](../modules/hand-drums.js)
 
 ### How AI Detects Drum Hits:
 - **Model / Tool:** **Google MediaPipe Hands** — tracks all 5 fingertips per hand (landmarks 4, 8, 12, 16, 20).
@@ -181,7 +172,7 @@ Inspired by @buildwbrendan's "How I Made a Light Switch." A virtual light switch
 ---
 
 ## 🪟 8. Module: Virtual Window (Scenic Views with Curtains)
-**Route / File:** [`virtual-window.html`](virtual-window.html) • [`virtual-window.js`](virtual-window.js)
+**Route / File:** [`virtual-window.html`](../virtual-window.html) • [`modules/virtual-window.js`](../modules/virtual-window.js)
 
 Inspired by @buildwbrendan's projection window. A window frame on your wall reveals dynamic outdoor scenes you can cycle through.
 
@@ -195,7 +186,7 @@ Inspired by @buildwbrendan's projection window. A window frame on your wall reve
 ---
 
 ## 🌦️ 9. Module: Wall Weather (Immersive Weather Projection)
-**Route / File:** [`wall-weather.html`](wall-weather.html) • [`wall-weather.js`](wall-weather.js)
+**Route / File:** [`wall-weather.html`](../wall-weather.html) • [`modules/wall-weather.js`](../modules/wall-weather.js)
 
 Project weather onto your wall. 5 atmospheric modes with full particle systems and ambient audio.
 
@@ -212,7 +203,7 @@ Project weather onto your wall. 5 atmospheric modes with full particle systems a
 ---
 
 ## 🔥 10. Module: Fireplace (Cozy Projected Fireplace)
-**Route / File:** [`fireplace.html`](fireplace.html) • [`fireplace.js`](fireplace.js)
+**Route / File:** [`fireplace.html`](../fireplace.html) • [`modules/fireplace.js`](../modules/fireplace.js)
 
 A brick fireplace with realistic fire you can control with your hands.
 
@@ -227,7 +218,7 @@ A brick fireplace with realistic fire you can control with your hands.
 ---
 
 ## 📚 11. Module: Projected Shelf (Interactive Physics Shelf)
-**Route / File:** [`projected-shelf.html`](projected-shelf.html) • [`projected-shelf.js`](projected-shelf.js)
+**Route / File:** [`projected-shelf.html`](../projected-shelf.html) • [`modules/projected-shelf.js`](../modules/projected-shelf.js)
 
 Project shelves onto your wall and interact with objects using hand gestures.
 
@@ -241,7 +232,7 @@ Project shelves onto your wall and interact with objects using hand gestures.
 ---
 
 ## 🎨 12. Module: Wall Graffiti (Spray Paint Your Wall)
-**Route / File:** [`wall-graffiti.html`](wall-graffiti.html) • [`wall-graffiti.js`](wall-graffiti.js)
+**Route / File:** [`wall-graffiti.html`](../wall-graffiti.html) • [`modules/wall-graffiti.js`](../modules/wall-graffiti.js)
 
 Spray paint graffiti onto a procedural brick wall using hand gestures.
 
@@ -257,7 +248,7 @@ Spray paint graffiti onto a procedural brick wall using hand gestures.
 ---
 
 ## 🧗 13. Module: Climbing Wall (Virtual Rock Climbing)
-**Route / File:** [`climbing-wall.html`](climbing-wall.html) • [`climbing-wall.js`](climbing-wall.js)
+**Route / File:** [`climbing-wall.html`](../climbing-wall.html) • [`modules/climbing-wall.js`](../modules/climbing-wall.js)
 
 A virtual climbing wall projected onto your wall with procedurally generated routes.
 
@@ -272,7 +263,7 @@ A virtual climbing wall projected onto your wall with procedurally generated rou
 ---
 
 ## 🌊 14. Module: Reactive Wallpaper (Living Hand-Reactive Patterns)
-**Route / File:** [`reactive-wallpaper.html`](reactive-wallpaper.html) • [`reactive-wallpaper.js`](reactive-wallpaper.js)
+**Route / File:** [`reactive-wallpaper.html`](../reactive-wallpaper.html) • [`modules/reactive-wallpaper.js`](../modules/reactive-wallpaper.js)
 
 Generative art patterns that react to your hand movements, projected as living wallpaper.
 
@@ -285,40 +276,92 @@ Generative art patterns that react to your hand movements, projected as living w
 
 ---
 
-## 📁 Repository Structure & Routing
+## 15. Module: Sticky Jumper (real notes as platforms)
+**Route / File:** [`sticky-jumper.html`](../sticky-jumper.html) • [`modules/sticky-jumper.js`](../modules/sticky-jumper.js)
 
-```
-pingpong/
-├── index.html              # Main Lab Hub & AR Ping Pong Game (/#/home, /#/pingpong)
-├── sketch.js               # Ping Pong Engine (MediaPipe Hands + Web Audio)
-├── neon-marker.html        # Smart Wall Neon Marker Studio
-├── neon-marker.js          # Color Segmentation, Homography DLT Math, & Neon Engine
-├── shadow-play.html        # Shadow Play — Hand Shadow Physics
-├── shadow-play.js          # Convex Hull, 2D Physics, Hand-Object Collision
-├── portal.html             # Portal — Pinch-to-Open Dimensional Portals
-├── portal.js               # Pinch Detection, Inner Scenes, Swirl Particles
-├── brick-breaker.html      # Brick Breaker — Hand-Controlled Paddle Game
-├── brick-breaker.js        # Ball Physics, Brick Grid, Power-Ups, Levels
-├── light-switch.html       # Light Switch — Flick the Light On/Off
-├── light-switch.js         # Swipe Detection, Room Scene Rendering, Light Transition
-├── hand-drums.html         # Hand Drums — Virtual Beat Pad
-├── hand-drums.js           # Fingertip Hit Detection, Web Audio Percussion Synth
-├── virtual-window.html     # Virtual Window — Scenic Views with Curtains
-├── virtual-window.js       # Scene Rendering, Curtain Animation, Glass Wipe
-├── wall-weather.html       # Wall Weather — Immersive Weather Projection
-├── wall-weather.js         # 5 Weather Modes, Particle Systems, Ambient Audio
-├── fireplace.html          # Fireplace — Cozy Projected Fire
-├── fireplace.js            # Fire Particles, Logs, Embers, Crackling Audio
-├── projected-shelf.html    # Projected Shelf — Interactive Physics Shelf
-├── projected-shelf.js      # 2D Physics, Grab/Throw, Object Collision
-├── wall-graffiti.html      # Wall Graffiti — Spray Paint Art
-├── wall-graffiti.js        # Fist Detection, Spray Paint, Stencils, Drips
-├── climbing-wall.html      # Climbing Wall — Virtual Rock Climbing
-├── climbing-wall.js        # Route Generation, Sequential Grab, Timer
-├── reactive-wallpaper.html # Reactive Wallpaper — Living Patterns
-├── reactive-wallpaper.js   # Generative Patterns, Hand Distortion, HSB Color
-├── camera-stream.html      # Mobile Camera Streamer
-├── favicon.svg             # Project SVG Favicon
-├── vercel.json             # Vercel Deployment Configuration
-└── context.md              # Modular Architecture & Game Context
-```
+A projected character, Pip, walks and hops across platforms. The platforms are real sticky notes on the wall.
+
+- **Note detection:** every 120 ms a 192×108 camera frame is matched against the note colour in HSV, grouped into blobs (`Lab.vision.findBlobs`), and each blob's corners are mapped to the screen with `Lab.camToScreen`. Detections are matched to the previous scan by distance and eased, and survive 450 ms of dropouts.
+- **Colour choice:** presets (yellow, pink, green, blue, orange, off) or "Match my note", which samples the centre of the camera view.
+- **Other platforms:** projected notes you drag with a pinch, and an open hand (the palm is a platform, so you can carry Pip).
+- **Pip:** one-way platforms, rides moving platforms, hops at the end of a note and whenever a higher platform is within reach ahead. Collect every star to level up.
+- **Projector detail:** real notes get an outline only, so projector light does not wash out the paper.
+
+## 16. Module: Koi Pond
+**Route / File:** [`koi-pond.html`](../koi-pond.html) • [`modules/koi-pond.js`](../modules/koi-pond.js)
+
+- **Boids:** separation, alignment and cohesion, plus smooth-noise wandering and a soft pond edge.
+- **Hands:** a slow hand (< 220 px/s) attracts the fish into an orbit; a fast one (> 520 px/s) scatters them with a speed burst. Pinch drops food and the school races for it; fish that eat grow a little.
+- **Bodies:** nine segments dragged behind the head, with a wagging tail and fins. Lily pads drift and get nudged by hands. Ripples follow fast movement.
+
+## 17. Module: Sand Fall
+**Route / File:** [`sand-fall.html`](../sand-fall.html) • [`modules/sand-fall.js`](../modules/sand-fall.js)
+
+- **Cellular automaton** on a grid of about 150 rows: grains fall, slide diagonally, water also spreads sideways, sand sinks through water. Two steps per frame, scanned from the end grains fall toward.
+- **Hands as solids:** each hand's convex hull is rasterised into the grid every frame. Grains caught inside are shoved in the hand's direction of travel, else upward.
+- **Pinch** pours a stream from the fingertips. Flip gravity, switch sand and water, automatic drain when the wall is 40% full.
+- Rendered through a grid-sized `ImageData` scaled up without smoothing.
+
+## 18. Module: Marble Run
+**Route / File:** [`marble-run.html`](../marble-run.html) • [`modules/marble-run.js`](../modules/marble-run.js)
+
+- **Pinch and move** draws a ramp (a polyline). Pinching a bell or the spout drags it instead. A fist rubs out ramps under it.
+- **Physics:** circle against segment using the closest point, three sub-steps per frame against tunnelling, low restitution so marbles roll. Marbles also collide with each other, with bells, and with an open hand that passes on its velocity.
+- **Sound:** a hard hit plucks a pentatonic note; shorter ramps are higher. Bells ring their own note.
+
+## 19. Module: Blob Bop
+**Route / File:** [`blob-bop.html`](../blob-bop.html) • [`modules/blob-bop.js`](../modules/blob-bop.js)
+
+- 45 second rounds. Green blobs +10, gold +30 and brief, spiky −20.
+- **A hit needs speed:** the hand must be over the blob and moving faster than about 330 px/s (or pinch, or click). Resting a hand does nothing.
+- Streak multiplier up to ×5, spawn rate and blob lifetime tighten as the round goes on, best score kept in `localStorage`.
+- **Dwell button:** hold a hand on the circle for 0.8 s to start, so no keyboard is needed at the wall.
+
+## Shared outlines (`core/lab-zones.js`)
+
+Outlines drawn around real objects on the wall, stored in `localStorage` (`lab.zones`) as screen fractions. Drawn in Wall Mapper, read by Wall Breaker, Wall Eyes and Laser Cat. Offers point-in-outline tests, circle collision with the outline edges, and a camera movement measure per outline.
+
+## 20. Module: Wall Mapper (outline real objects)
+**Route / File:** [`wall-mapper.html`](../wall-mapper.html) • [`modules/wall-mapper.js`](../modules/wall-mapper.js)
+
+- **Edit:** trace around an object with the mouse (simplified with Ramer-Douglas-Peucker); a straight drag becomes a box. Click an outline to change its effect (glow, rainbow, sparkle, pulse) or delete it.
+- **Play:** a hand entering an outline lights it and plays its note from a pentatonic scale, so the wall's objects form an instrument.
+- **Any movement triggers (optional):** frame differencing inside each outline's patch of the camera image. A lit outline is skipped until it fades, because its own glow would retrigger it on a projector.
+
+## 21. Module: Wall Breaker
+**Route / File:** [`wall-breaker.html`](../wall-breaker.html) • [`modules/wall-breaker.js`](../modules/wall-breaker.js)
+
+- Brick breaker with a hand-steered paddle; pinch launches.
+- **Outlines are solid:** the ball is reflected around the normal of the outline edge it touched and the object flashes. Projected bricks are left out wherever they would overlap an outline.
+- Four sub-steps per frame, constant ball speed, a minimum vertical speed so it never stalls sideways.
+
+## 22. Module: Wall Eyes
+**Route / File:** [`wall-eyes.html`](../wall-eyes.html) • [`modules/wall-eyes.js`](../modules/wall-eyes.js)
+
+- A pair of eyes per wide outline, one large eye per tall one; three default pairs when nothing is outlined.
+- Pupils are damped springs chasing the nearest hand; they widen as it approaches. Pairs blink together.
+- Pinch or slap an eye and it squeezes shut and shudders. Twelve seconds with nobody around and they sleep; a returning hand startles them awake.
+
+## 23. Module: X-ray Lens
+**Route / File:** [`xray-lens.html`](../xray-lens.html) • [`modules/xray-lens.js`](../modules/xray-lens.js)
+
+- The inside of the wall (studs, insulation, right-angle pipe runs, wiring, a leak) is generated into an offscreen buffer.
+- Each frame the canvas is clipped to the lens circles and the buffer drawn through the clip. One lens per hand, or one large lens between two pinching hands.
+- A mouse hides in the wall; hold a lens on it for 0.7 s and it runs to a new spot.
+
+## 24. Module: Laser Cat
+**Route / File:** [`laser-cat.html`](../laser-cat.html) • [`modules/laser-cat.js`](../modules/laser-cat.js)
+
+- **State machine:** sit, stalk, chase, wiggle, pounce, proud, walk to bed, sleep.
+- The dot follows the index fingertip, or a real laser pointer: the brightest pixels of a 160×90 frame count as the dot only if they form one compact spot.
+- With outlines saved, the cat walks to the top of the nearest one to sleep.
+
+## Tool: Projector Setup
+**Route / File:** [`projector-setup.html`](../projector-setup.html) • [`modules/projector-setup.js`](../modules/projector-setup.js)
+
+Nine-dot structured-light calibration with a four-corner manual fallback and a live hand test. See ARCHITECTURE.md, "Calibration".
+
+## Tool: Phone camera
+**Route / File:** [`phone.html`](../phone.html)
+
+Opened on a phone. Streams its camera to the laptop over WebRTC (PeerJS), redials on its own, keeps the screen awake.

@@ -27,6 +27,7 @@
     .status-badge { position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%); background: var(--panel-bg); backdrop-filter: blur(12px); border: 1px solid var(--border-color); border-radius: 12px; padding: 0.4rem 1rem; font-size: 0.75rem; color: var(--text-muted); z-index: 100; }
     @media (max-width: 600px) { .top-toolbar { width: 95%; flex-wrap: wrap; justify-content: center; } }
   </style>
+  <link rel="stylesheet" href="core/lab-chrome.css">
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -45,6 +46,6 @@
   </div>
   <div class="status-badge"><span id="weather-status">Swipe up/down to change weather</span></div>
   <script>document.addEventListener('DOMContentLoaded', () => { if (window.lucide) lucide.createIcons(); });</script>
-  <script src="wall-weather.js"></script>
+  <script src="modules/wall-weather.js"></script>
 </body>
 </html>

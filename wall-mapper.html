@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wall Mapper | Hand Play Lab</title>
+  <meta name="description" content="Draw outlines around the real things on your wall and make them react to touch.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+  <link rel="stylesheet" href="core/lab-chrome.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    /* Black on purpose: a projector cannot project black, so only the bright shapes reach the wall. */
+    html, body { width: 100%; height: 100dvh; overflow: hidden; background: #000; user-select: none; }
+    #canvas-container { position: fixed; inset: 0; touch-action: none; }
+    #canvas-container canvas { display: block; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="top-toolbar" data-lab>
+    <div class="tool-group">
+      <span class="tool-title">Wall Mapper</span>
+      <button class="tool-btn active" onclick="setEditing(true)" id="mode-edit" title="Draw and change outlines (E)"><i data-lucide="pencil" class="lucide-icon"></i><span>Edit</span></button>
+      <button class="tool-btn" onclick="setEditing(false)" id="mode-play" title="Try the outlines out (E)"><i data-lucide="play" class="lucide-icon"></i><span>Play</span></button>
+      <span class="divider"></span>
+      <button class="tool-btn" onclick="cycleEffect()" id="zone-effect" title="Change this outline’s effect (T)" hidden><i data-lucide="wand" class="lucide-icon"></i><span id="zone-effect-label">Effect: glow</span></button>
+      <button class="tool-btn" onclick="deleteSelected()" id="zone-delete" title="Delete this outline (Delete)" hidden><i data-lucide="trash-2" class="lucide-icon"></i><span>Delete</span></button>
+      <button class="tool-btn" onclick="toggleCameraTrigger()" id="cam-trigger" title="Also trigger when the camera sees anything move inside an outline" hidden><i data-lucide="radar" class="lucide-icon"></i><span>Any movement triggers</span></button>
+    </div>
+  </div>
+
+  <div class="status-badge">
+    <span id="hint">Trace around a real object on the wall with the mouse. A straight drag makes a box.</span>
+    <span id="lab-cam-status"></span>
+  </div>
+
+  <script src="core/lab-core.js"></script>
+  <script src="core/lab-zones.js"></script>
+  <script src="modules/wall-mapper.js"></script>
+</body>
+</html>

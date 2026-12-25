@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ping Pong | Hand Play Lab</title>
+  <meta name="description" content="Keep the ball in the air with your bare hands.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="core/lab-chrome.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      min-height: 100dvh; background: var(--paper); color: var(--ink);
+      font-family: var(--font-body); font-size: 16px; line-height: 1.45;
+      display: flex; flex-direction: column; align-items: center; gap: 16px;
+      padding: 20px 12px 32px;
+    }
+    header { width: 100%; max-width: 640px; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+    h1 { font-family: var(--font-display); font-weight: 600; font-size: 28px; line-height: 1.1; }
+    header a { color: var(--ink); font-weight: 600; text-underline-offset: 0.2em; }
+    .lucide-icon { width: 18px; height: 18px; stroke-width: 2.2px; }
+
+    #game-container {
+      position: relative; width: 100%; max-width: 640px; aspect-ratio: 4 / 3; overflow: hidden;
+      background: var(--ink); border: 2px solid var(--ink); border-radius: 18px; box-shadow: 0 4px 0 var(--ink);
+      touch-action: none;
+    }
+    #defaultCanvas0 { display: block; width: 100% !important; height: 100% !important; }
+
+    .cover {
+      position: absolute; inset: 0; z-index: 10;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+      background: oklch(0.985 0.006 250 / 0.94); text-align: center; padding: 24px;
+      transition: opacity 180ms ease-out, visibility 180ms;
+    }
+    .cover.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    #loading-overlay { z-index: 5; }
+    .cover p { max-width: 34ch; text-wrap: balance; color: var(--ink-soft); }
+    .cover .lab-seg { width: 264px; grid-template-columns: repeat(3, 1fr); }
+    .cover .lab-btn-primary { font-size: 18px; padding: 10px 28px; min-height: 48px; margin: 0; }
+
+    .controls-bar {
+      width: 100%; max-width: 640px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 10px 16px; background: #fff; border: 2px solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 var(--ink);
+    }
+    .hud-stat { display: flex; flex-direction: column; }
+    .hud-stat .label { font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+    .hud-stat .value { font-family: var(--font-display); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .btn-group { display: flex; gap: 6px; }
+    .action-btn {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px;
+      font: inherit; font-weight: 600; color: var(--ink); background: var(--paper-2);
+      border: 2px solid transparent; border-radius: 10px; cursor: pointer; transition: scale 150ms ease-out;
+    }
+    .action-btn:active { scale: 0.97; }
+    .action-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .how { max-width: 640px; color: var(--ink-soft); text-wrap: pretty; }
+    kbd { font: inherit; font-weight: 700; color: var(--ink); padding: 0 6px; border: 2px solid var(--line); border-radius: 6px; }
+    @media (max-width: 520px) { .action-btn span { display: none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Ping Pong</h1>
+    <a href="index.html">All projects</a>
+  </header>
+
+  <div id="game-container">
+    <div id="loading-overlay" class="cover">
+      <p>Starting the camera and the hand tracker…</p>
+    </div>
+    <div id="start-cover" class="cover">
+      <p>Keep the ball in the air with your hands. Bring both hands together for a smash.</p>
+      <div class="lab-seg" role="group" aria-label="Difficulty">
+        <button data-level="easy" class="active" onclick="selectDifficulty('easy')">Easy</button>
+        <button data-level="medium" onclick="selectDifficulty('medium')">Medium</button>
+        <button data-level="hard" onclick="selectDifficulty('hard')">Hard</button>
+      </div>
+      <button class="lab-btn lab-btn-primary" onclick="beginGame()">Start the game</button>
+    </div>
+  </div>
+
+  <div class="controls-bar">
+    <div class="hud-stat"><span class="label">Best</span><span class="value" id="high-score-display">0</span></div>
+    <div class="hud-stat"><span class="label">Score</span><span class="value" id="live-bounces-display">0</span></div>
+    <div class="hud-stat" id="shield-stat-container"><span class="label">Shield</span><span class="value" id="shield-display">ACTIVE</span></div>
+    <div class="hud-stat"><span class="label">Mode</span><span class="value" id="mode-display">EASY</span></div>
+    <div class="btn-group">
+      <button class="action-btn" id="pause-btn" onclick="togglePause()" title="Pause or resume (P)">
+        <i data-lucide="pause" class="lucide-icon"></i><span>Pause</span>
+      </button>
+      <button class="action-btn" id="audio-toggle-btn" onclick="toggleAudio()" title="Sound (M)">
+        <i data-lucide="volume-2" class="lucide-icon"></i><span id="audio-text">Sound</span>
+      </button>
+      <button class="action-btn" id="reset-btn" onclick="manualReset()" title="Restart (Space)">
+        <i data-lucide="rotate-ccw" class="lucide-icon"></i><span>Restart</span>
+      </button>
+    </div>
+  </div>
+
+  <p class="how">Hold a hand up to the camera and bat the ball with your palm or fingers. <kbd>Space</kbd> restarts, <kbd>P</kbd> pauses.</p>
+
+  <script src="modules/ping-pong.js"></script>
+  <script>
+    function beginGame() {
+      document.getElementById('start-cover').classList.add('hidden');
+      startGameFromLanding();
+    }
+    // Space also starts the game (sketch.js calls startGameFromLanding directly), so hide the cover then too.
+    window.addEventListener('keydown', e => { if (e.key === ' ') document.getElementById('start-cover').classList.add('hidden'); });
+    document.addEventListener('DOMContentLoaded', () => { if (window.lucide) lucide.createIcons(); });
+  </script>
+</body>
+</html>

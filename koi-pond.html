@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Koi Pond | Hand Play Lab</title>
+  <meta name="description" content="A pond of koi that follow a slow hand, flee a fast one and race for food.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+  <link rel="stylesheet" href="core/lab-chrome.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    /* Black on purpose: a projector cannot project black, so only the bright shapes reach the wall. */
+    html, body { width: 100%; height: 100dvh; overflow: hidden; background: #000; user-select: none; }
+    #canvas-container { position: fixed; inset: 0; touch-action: none; }
+    #canvas-container canvas { display: block; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="top-toolbar" data-lab>
+    <div class="tool-group">
+      <span class="tool-title">Koi Pond</span>
+      <button class="tool-btn" onclick="addKoi(width/2,height/2)" title="Add a koi (A)"><i data-lucide="fish" class="lucide-icon"></i><span>Add a koi</span></button>
+      <button class="tool-btn" onclick="sprinkleFood()" title="Sprinkle food (Space)"><i data-lucide="cookie" class="lucide-icon"></i><span>Sprinkle food</span></button>
+    </div>
+  </div>
+
+  <div class="status-badge">
+    <span id="hint">Move slowly and they follow. Swipe fast and they bolt. Pinch to drop food.</span>
+    <span id="lab-cam-status"></span>
+  </div>
+
+  <script src="core/lab-core.js"></script>
+  <script src="modules/koi-pond.js"></script>
+</body>
+</html>
