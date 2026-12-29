@@ -123,7 +123,7 @@ The core adds the Camera, sound, fullscreen, hide and home buttons to the toolba
 
 ## Two generations of modules
 
-The ten newest modules, Fireplace and the setup page use `core/lab-core.js`, so they get the camera picker, the phone link and projector calibration. The thirteen other older modules still carry their own copy of the MediaPipe setup and always run in mirror mode. They share the visual chrome through `core/lab-chrome.css`. Porting one means replacing its `initMediaPipe` and landmark mirroring with `Lab.start()` / `Lab.update()`.
+The ten newest modules, Fireplace, Wall Weather and the setup page use `core/lab-core.js`, so they get the camera picker, the phone link and projector calibration. The twelve other older modules still carry their own copy of the MediaPipe setup and always run in mirror mode. They share the visual chrome through `core/lab-chrome.css`. Porting one means replacing its `initMediaPipe` and landmark mirroring with `Lab.start()` / `Lab.update()`.
 
 ## Design rules for pages
 

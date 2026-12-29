@@ -16,7 +16,7 @@ Twenty-four modules plus a projector setup tool, all client-side. Hand tracking 
 
 ## Shared engine (`core/lab-core.js`)
 
-Used by modules 15 to 24, Koi Pond and Fireplace (module 10), and the setup page. Camera picker, wireless phone camera, mirror or projector mapping, gestures, mouse fallback, sound, and the toolbar extras. Details in ARCHITECTURE.md. The other modules numbered 1 to 14 predate it and carry their own MediaPipe setup (mirror mode only).
+Used by modules 15 to 24, Koi Pond, Wall Weather (module 9) and Fireplace (module 10), and the setup page. Camera picker, wireless phone camera, mirror or projector mapping, gestures, mouse fallback, sound, and the toolbar extras. Details in ARCHITECTURE.md. The other modules numbered 1 to 14 predate it and carry their own MediaPipe setup (mirror mode only).
 
 ### CDN stack
 - `p5.js 1.9.4`, `@mediapipe/hands`, `Lucide` icons, Google Fonts (Fredoka, Familjen Grotesk)
@@ -188,17 +188,18 @@ Inspired by @buildwbrendan's projection window. A window frame on your wall reve
 ## 🌦️ 9. Module: Wall Weather (Immersive Weather Projection)
 **Route / File:** [`wall-weather.html`](../wall-weather.html) • [`modules/wall-weather.js`](../modules/wall-weather.js)
 
-Project weather onto your wall. 5 atmospheric modes with full particle systems and ambient audio.
+Five kinds of weather for the wall, each one touchable. Runs on the shared engine, so it works with the camera picker, the phone camera and projector mode.
 
 ### How It Works:
-- **Rain:** 300 diagonal raindrops with puddle ripples, gray sky, clouds.
-- **Thunder:** Rain + forked lightning bolts with white flash, thunder crack sound.
-- **Snow:** 250 snowflakes with drift/wobble, accumulation bar at bottom.
-- **Sunny:** Blue sky, animated sun with rays, clouds, dust motes, lens flare, bird chirps.
-- **Aurora:** Starfield with 5 animated aurora ribbons, tree silhouettes.
-- **Hand Repulsion:** Moving your hand pushes rain/snow particles away.
-- **Swipe Detection:** Swipe up/down to cycle through weather modes.
-- **Audio:** Ambient loops per weather type.
+- **Rain:** three depths of drops, drawn as three stroke calls a frame. A hand is an umbrella: drops burst on its upper side with a tick, and the air below it stays dry.
+- **Thunder:** the same storm with forked lightning. The flash lights the clouds from inside; the thunder follows after a delay, later and quieter for a distant strike. Pinch calls a bolt down at your hand.
+- **Snow:** flakes in three depths. A moving hand drags the air with it and swirls them; a fast sideways sweep raises a gust across the whole scene. A drift builds along the bottom.
+- **Sunny:** a sun with turning rays, clouds sliding at two speeds, pollen that scatters from a hand, and birds that sing as they cross. Reach near the sun for a string of glare.
+- **Aurora:** curtains built from thin columns of one stretched sprite, added together. They bend toward a hand and brighten; a hand moving through them plays a pentatonic note, higher to the right. Shooting stars now and then.
+- **Painted once:** each scene's sky, hills, pines and ground go into an offscreen canvas the first time that weather is shown. Clouds are one tileable strip. A black fade on all four sides keeps a projector from throwing a bright frame.
+- **Pools:** one pool of 120 particles serves whichever weather is showing; ripples and splashes use a second pool of 24. No `shadowBlur`, no per-frame gradients.
+- **Changing weather:** swipe a real hand up or down, press 1 to 5 or the arrow keys, or use the toolbar. The scene closes to black and opens on the new one.
+- **Audio (`Lab.sound`):** standing rain, wind and drone levels per scene, plus the event sounds above.
 
 ---
 
