@@ -75,26 +75,7 @@ function windowResized() {
 }
 
 // ------------------------------------------------------------------ painted once
-function offscreen(w, h) {
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h));
-  return c;
-}
-
-/** A repeatable random stream, so the brickwork and each log look the same after a resize. */
-function rng(seed) {
-  let s = (seed >>> 0) || 1;
-  return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
-}
-
-function radialSprite(size, stops) {
-  const c = offscreen(size, size), g = c.getContext('2d');
-  const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  for (const [at, colour] of stops) grad.addColorStop(at, colour);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, size, size);
-  return c;
-}
+const { offscreen, rng, radialSprite } = Lab.fx;
 
 function buildSprites() {
   glowSprite = radialSprite(128, [[0, 'rgba(255,170,80,1)'], [0.4, 'rgba(255,110,30,0.45)'], [1, 'rgba(255,80,0,0)']]);

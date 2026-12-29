@@ -621,7 +621,7 @@ function initMediaPipe() {
   videoEl.style.display = 'none';
   document.body.appendChild(videoEl);
 
-  hands = new Hands({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}` });
+  hands = new Hands({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}` });
   hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5 });
   hands.onResults(results => {
     handLandmarks = results.multiHandLandmarks || [];

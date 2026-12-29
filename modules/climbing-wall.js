@@ -497,7 +497,7 @@ function initMediaPipe() {
   document.body.appendChild(videoEl);
 
   hands = new Hands({
-    locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`
+    locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}`
   });
   hands.setOptions({
     maxNumHands: 2,

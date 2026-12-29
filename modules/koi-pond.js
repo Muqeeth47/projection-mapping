@@ -94,11 +94,7 @@ function windowResized() {
 }
 
 // ------------------------------------------------------------------ painted once
-function offscreen(w, h) {
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h));
-  return c;
-}
+const { offscreen } = Lab.fx;
 
 /** The pond floor (stones, moss, deep edges) and the edge shade that sits over the fish. */
 function buildBed() {

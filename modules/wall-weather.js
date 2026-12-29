@@ -85,29 +85,11 @@ function windowResized() {
 function resized() {
   U = Math.min(width, height) / 800;
   for (const name in scenes) delete scenes[name];
-  buildShade();
+  shade = Lab.fx.edgeShade(width, height);
 }
 
 // ------------------------------------------------------------------ painted once
-function offscreen(w, h) {
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h));
-  return c;
-}
-
-function rng(seed) {
-  let s = (seed >>> 0) || 1;
-  return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
-}
-
-function radialSprite(size, stops) {
-  const c = offscreen(size, size), g = c.getContext('2d');
-  const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  for (const [at, colour] of stops) grad.addColorStop(at, colour);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, size, size);
-  return c;
-}
+const { offscreen, rng, radialSprite } = Lab.fx;
 
 function buildSprites() {
   softSprite = radialSprite(64, [[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,0.55)'], [1, 'rgba(255,255,255,0)']]);
@@ -139,24 +121,6 @@ function buildSprites() {
     return c;
   };
   curtains = [column('60,120,255', '80,255,150'), column('150,80,255', '60,230,200'), column('255,80,180', '170,255,120')];
-}
-
-/** A black fade on all four sides. Scenes are bright; the wall around them should not be. */
-function buildShade() {
-  shade = offscreen(width, height);
-  const g = shade.getContext('2d'), m = Math.min(width, height) * 0.13;
-  const side = (x0, y0, x1, y1, x, y, w, h) => {
-    const grad = g.createLinearGradient(x0, y0, x1, y1);
-    grad.addColorStop(0, 'rgba(0,0,0,1)');
-    grad.addColorStop(0.25, 'rgba(0,0,0,0.75)');
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = grad;
-    g.fillRect(x, y, w, h);
-  };
-  side(0, 0, m, 0, 0, 0, m, height);
-  side(width, 0, width - m, 0, width - m, 0, m, height);
-  side(0, 0, 0, m, 0, 0, width, m);
-  side(0, height, 0, height - m, 0, height - m, width, m);
 }
 
 function sky(g, stops) {
@@ -337,13 +301,13 @@ function enter(name) {
   for (const b of birds) b.alive = false;
   boltAge = 9; strikeIn = 1.2 + Math.random() * 2; thunderIn = -1; flare = 0; snowDepth = 0; star.life = 0;
   if (name === 'rain' || name === 'thunder') {
-    partCount = 96;
+    partCount = Lab.fx.scaled(96, 40);
     for (let i = 0; i < partCount; i++) resetDrop(parts[i], true);
   } else if (name === 'snow') {
-    partCount = 110;
+    partCount = Lab.fx.scaled(110, 44);
     for (let i = 0; i < partCount; i++) resetFlake(parts[i], true);
   } else if (name === 'sunny') {
-    partCount = 44;
+    partCount = Lab.fx.scaled(44, 16);
     for (let i = 0; i < partCount; i++) {
       const m = parts[i];
       m.x = Math.random() * width; m.y = Math.random() * height;
@@ -738,7 +702,7 @@ function drawAurora(dt, t) {
 
   // curtains: thin columns of one stretched sprite, added together. Each column picks its
   // own height and brightness, which makes the folds and rays.
-  const step = 8 * U, reach = 180 * U;
+  const step = (Lab.perf.quality < 0.7 ? 14 : 8) * U, reach = 180 * U;
   ctx.globalCompositeOperation = 'lighter';
   for (let b = 0; b < 3; b++) {
     const base = height * (0.44 + b * 0.09);

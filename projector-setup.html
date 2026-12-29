@@ -6,8 +6,8 @@
   <title>Projector setup | Hand Play Lab</title>
   <meta name="description" content="Line the camera up with your projector in about ten seconds.">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/lucide@1.96.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="core/lab-chrome.css">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -89,7 +89,10 @@
 
   <div id="stage" hidden><canvas></canvas></div>
 
+  <script src="core/lab-math.js"></script>
+  <script src="core/lab-sound.js"></script>
   <script src="core/lab-core.js"></script>
+  <script src="core/lab-fx.js"></script>
   <script src="modules/projector-setup.js"></script>
 </body>
 </html>

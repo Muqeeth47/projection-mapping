@@ -1,11 +1,11 @@
 /**
- * Tests for the pure math and vision helpers in core/lab-core.js.
+ * Tests for the pure math and vision helpers in core/lab-math.js.
  * Run with:  node tests/core.test.js
  * These cover the parts a projector setup depends on and that cannot be eyeballed:
  * the homography fit, the calibration dot finder and the sticky-note blob finder.
  */
 const assert = require('assert');
-const { math, vision } = require('../core/lab-core.js');
+const { math, vision } = require('../core/lab-math.js');
 
 // --- homography: recover a known perspective warp from 9 noisy dots
 const truth = [0.9, 0.12, 0.03, -0.08, 1.1, 0.02, 0.15, -0.1, 1];
