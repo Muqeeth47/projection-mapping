@@ -1,7 +1,13 @@
-/* Reactive Wallpaper — animated patterns that react to hand gestures */
+/**
+ * REACTIVE WALLPAPER: four slow animated patterns that bend around your hands.
+ *
+ *   Open hand   pushes the pattern one way
+ *   Closed hand (or a pinch, or the mouse button) pushes it the other way
+ *   Fast moves  make a bigger dent
+ *
+ * Keys: 1 to 4 pick a pattern, S changes the speed.
+ */
 
-let hands, camera, videoEl;
-let handLandmarks = [];
 let W, H;
 
 let currentPattern = 'waves';
@@ -9,28 +15,29 @@ let speedMult = 1;
 let hueShift = 0;
 let t = 0;
 
-// Hand state
-let handPoints = []; // [{x, y, vx, vy, open}]
-let prevHandPos = [];
+// One entry per hand this frame: { x, y, vx, vy (pixels per frame), open }
+let handPoints = [];
 
-// Ambient audio
-let audioCtx, droneOsc, droneGain;
+// A quiet drone, built on the engine's audio context so the mute button covers it.
+const PATTERN_LABELS = { waves: 'Waves', geometric: 'Geometric', organic: 'Organic', galaxy: 'Galaxy' };
+const DRONE_FREQS = { waves: 80, geometric: 110, organic: 65, galaxy: 55 };
+let droneOsc = null, droneGain = null;
 
-function initAudio() {
-  if (audioCtx) return;
-  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  droneOsc = audioCtx.createOscillator();
-  droneGain = audioCtx.createGain();
-  droneOsc.type = 'sine';
-  droneOsc.frequency.value = 80;
-  droneGain.gain.value = 0.03;
-  droneOsc.connect(droneGain).connect(audioCtx.destination);
-  droneOsc.start();
-}
-
-function setDroneFreq(freq) {
-  if (!droneOsc) return;
-  droneOsc.frequency.linearRampToValueAtTime(freq, audioCtx.currentTime + 0.5);
+function updateDrone() {
+  const snd = Lab.sound;
+  if (!snd.ctx) return;
+  if (!droneOsc) {
+    droneOsc = snd.ctx.createOscillator();
+    droneGain = snd.ctx.createGain();
+    droneOsc.type = 'sine';
+    droneOsc.frequency.value = DRONE_FREQS[currentPattern];
+    droneGain.gain.value = 0;
+    droneOsc.connect(droneGain).connect(snd.ctx.destination);
+    droneOsc.start();
+  }
+  const now = snd.ctx.currentTime;
+  droneGain.gain.setTargetAtTime(snd.ready ? 0.03 : 0, now, 0.1);
+  droneOsc.frequency.setTargetAtTime(DRONE_FREQS[currentPattern] || 80, now, 0.2);
 }
 
 // Galaxy stars (persistent)
@@ -105,7 +112,7 @@ function drawGeometric() {
       let bri = 50 + phase * 20;
       let scl = 1;
 
-      // Hand distortion — scale up near hand
+      // Hand distortion: scale up near the hand
       for (let hp of handPoints) {
         let d = dist(cx, cy, hp.x, hp.y);
         let strength = Math.max(0, 1 - d / 180);
@@ -135,7 +142,7 @@ function drawGeometric() {
 function drawOrganic() {
   background(0);
   noStroke();
-  let step = 10;
+  let step = Lab.perf.quality < 0.7 ? 14 : 10; // bigger tiles when frames run slow
 
   for (let x = 0; x < W; x += step) {
     for (let y = 0; y < H; y += step) {
@@ -214,50 +221,41 @@ function drawGalaxy() {
   }
 }
 
-// ===== GLOBALS =====
+// ===== BUTTONS =====
 
 function setPattern(name) {
-  if (name === currentPattern) return;
+  if (name === currentPattern || !PATTERN_LABELS[name]) return;
   currentPattern = name;
-  initAudio();
 
-  document.querySelectorAll('.tool-group:first-child .tool-btn').forEach(b => b.classList.remove('active'));
-  let btn = document.getElementById('pat-' + name);
-  if (btn) btn.classList.add('active');
-
-  let labels = { waves: 'Waves', geometric: 'Geometric', organic: 'Organic', galaxy: 'Galaxy' };
-  document.getElementById('pattern-status').textContent = labels[name] + ' — move your hands to distort';
-
-  let freqs = { waves: 80, geometric: 110, organic: 65, galaxy: 55 };
-  setDroneFreq(freqs[name] || 80);
+  for (const key in PATTERN_LABELS) {
+    const b = document.getElementById('pat-' + key);
+    if (b) b.classList.toggle('active', key === name);
+  }
+  const status = document.getElementById('pattern-status');
+  if (status) status.textContent = PATTERN_LABELS[name];
+  Lab.sound.tone(DRONE_FREQS[name] * 4, 0.5, 'sine', 0.04);
 }
 
 function toggleSpeed() {
   speedMult = speedMult > 1 ? 0.5 : (speedMult < 1 ? 1 : 2);
-  let btn = document.getElementById('speed-btn');
-  if (speedMult > 1) { btn.textContent = 'Fast'; btn.classList.add('active'); }
-  else if (speedMult < 1) { btn.textContent = 'Slow'; btn.classList.remove('active'); }
-  else { btn.textContent = 'Normal'; btn.classList.remove('active'); }
-}
-
-function toggleFullscreen() {
-  if (!document.fullscreenElement) document.documentElement.requestFullscreen();
-  else document.exitFullscreen();
+  const label = document.getElementById('speed-label');
+  if (label) label.textContent = speedMult > 1 ? 'Fast' : (speedMult < 1 ? 'Slow' : 'Normal speed');
+  const btn = document.getElementById('speed-btn');
+  if (btn) btn.classList.toggle('active', speedMult !== 1);
 }
 
 window.setPattern = setPattern;
 window.toggleSpeed = toggleSpeed;
-window.toggleFullscreen = toggleFullscreen;
 
 // ===== P5.JS =====
 
 function setup() {
-  let c = createCanvas(windowWidth, windowHeight);
-  c.parent('canvas-container');
+  pixelDensity(1);
+  createCanvas(windowWidth, windowHeight).parent('canvas-container');
   W = width; H = height;
   colorMode(HSB, 360, 100, 100, 1);
   initGalaxyStars();
-  initMediaPipe();
+  Lab.start({ maxHands: 2 });
 }
 
 function windowResized() {
@@ -267,46 +265,24 @@ function windowResized() {
 }
 
 function draw() {
-  t += 0.016 * speedMult;
-  hueShift = (hueShift + 0.15 * speedMult) % 360;
+  Lab.update(width, height);
+  const dt = Math.min(deltaTime, 50) / 1000;
+  t += dt * speedMult;
+  hueShift = (hueShift + 9 * dt * speedMult) % 360;
 
-  // Update hand state
+  // The patterns were tuned for speed in pixels per frame, so convert from pixels per second.
   handPoints = [];
-  for (let i = 0; i < handLandmarks.length; i++) {
-    let hand = handLandmarks[i];
-    let palm = hand[9];
-    let px = palm.x * W;
-    let py = palm.y * H;
-
-    let vx = 0, vy = 0;
-    if (prevHandPos[i]) {
-      vx = px - prevHandPos[i].x;
-      vy = py - prevHandPos[i].y;
-    }
-    if (!prevHandPos[i]) prevHandPos[i] = {};
-    prevHandPos[i].x = px;
-    prevHandPos[i].y = py;
-
-    // Detect open palm vs fist
-    let fingerTips = [8, 12, 16, 20];
-    let knuckles = [6, 10, 14, 18];
-    let extended = 0;
-    for (let f = 0; f < 4; f++) {
-      if (hand[fingerTips[f]].y < hand[knuckles[f]].y) extended++;
-    }
-    let isOpen = extended >= 3;
-
-    handPoints.push({ x: px, y: py, vx, vy, open: isOpen });
+  for (const hand of Lab.hands) {
+    const p = hand.mouse ? hand.palm : hand.pts[9];
+    handPoints.push({ x: p.x, y: p.y, vx: hand.vel.x / 60, vy: hand.vel.y / 60, open: hand.open });
   }
 
-  // Draw pattern
   if (currentPattern === 'waves') drawWaves();
   else if (currentPattern === 'geometric') drawGeometric();
   else if (currentPattern === 'organic') drawOrganic();
   else if (currentPattern === 'galaxy') drawGalaxy();
 
-  // Draw hand cursors
-  colorMode(HSB, 360, 100, 100, 1);
+  // Hand cursors
   noStroke();
   for (let hp of handPoints) {
     fill(0, 0, 100, 0.15);
@@ -314,42 +290,15 @@ function draw() {
     fill(0, 0, 100, 0.5);
     ellipse(hp.x, hp.y, 10, 10);
   }
+
+  updateDrone();
 }
 
-// ===== MEDIAPIPE =====
-
-function initMediaPipe() {
-  videoEl = document.createElement('video');
-  videoEl.setAttribute('playsinline', '');
-  videoEl.style.display = 'none';
-  document.body.appendChild(videoEl);
-
-  hands = new Hands({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}` });
-  hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5 });
-  hands.onResults(results => {
-    handLandmarks = results.multiHandLandmarks || [];
-  });
-
-  camera = new Camera(videoEl, {
-    onFrame: async () => { await hands.send({ image: videoEl }); },
-    width: 640, height: 480
-  });
-  camera.start();
-}
-
-// Keyboard
 document.addEventListener('keydown', e => {
+  if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if (e.key === '1') setPattern('waves');
   if (e.key === '2') setPattern('geometric');
   if (e.key === '3') setPattern('organic');
   if (e.key === '4') setPattern('galaxy');
   if (e.key === 's' || e.key === 'S') toggleSpeed();
-  if (e.key === 'f' || e.key === 'F') toggleFullscreen();
-});
-
-// Mouse fallback
-document.addEventListener('mousemove', e => {
-  if (handLandmarks.length === 0) {
-    handPoints = [{ x: e.clientX, y: e.clientY, vx: 0, vy: 0, open: true }];
-  }
 });

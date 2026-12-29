@@ -1,23 +1,17 @@
 /**
- * PORTAL — Interactive Projection Mapped Portal Effect
- * Pinch to open a swirling portal on the wall. See through to another dimension.
- * Inspired by @buildwbrendan's "Portals" projection mapping series (Project 10).
- * Technologies: p5.js, Google MediaPipe Hands, Particle Systems
+ * PORTAL: pinch to open a swirling portal on the wall and look through to another world.
+ *
+ *   Pinch empty wall     opens a portal there (three at most; the oldest one goes)
+ *   Pinch a portal       closes it, or opens it again while it is still shrinking
+ *   Hand near a portal   sends ripples across it
+ *
+ * Keys: W next world, 1 2 3 portal colour, C close every portal.
+ * Camera, tracking, the mouse fallback and sound all come from core/lab-core.js.
  */
 
-// ==========================================
-// GLOBAL STATE
-// ==========================================
-let videoElement = null;
-let mediaPipeHands = null;
-let mediaPipeCamera = null;
-let detectedHands = [];
-
-// Portal state
-let portals = []; // { x, y, radius, targetRadius, openness, particles[], theme }
 const MAX_PORTALS = 3;
+const FULL_RADIUS = 120;
 
-// Themes
 const THEMES = {
   blue: { inner: '#1e1b4b', ring: '#4f46e5', glow: '#818cf8', particle: '#c7d2fe' },
   orange: { inner: '#431407', ring: '#f97316', glow: '#fb923c', particle: '#fed7aa' },
@@ -25,101 +19,52 @@ const THEMES = {
 };
 let currentTheme = 'blue';
 
-// Scenes (what you see "through" the portal)
+// What you see through the portal
 const SCENES = ['starfield', 'ocean', 'fire', 'matrix'];
+const SCENE_NAMES = { starfield: 'Starfield', ocean: 'Deep ocean', fire: 'Inferno', matrix: 'Matrix' };
 let currentSceneIdx = 0;
 
-// Background ambient particles
+let portals = [];          // { x, y, radius, targetRadius, openness, theme, particles, rotation, ripples, birthTime }
 let ambientParticles = [];
+const glowSprites = {};    // theme name -> pre-rendered ring glow (stands in for shadowBlur)
 
-// Hand tracking
-let handPinchState = [false, false]; // per hand
-let handPositions = [null, null];
-
-let audioCtx = null;
-
-// ==========================================
-// SETUP
-// ==========================================
+// ------------------------------------------------------------------ setup
 function setup() {
-  let container = document.getElementById('canvas-container');
-  let w = container ? container.clientWidth : windowWidth;
-  let h = container ? container.clientHeight : windowHeight;
-  let canvas = createCanvas(w, h);
-  canvas.parent('canvas-container');
+  pixelDensity(1);
+  createCanvas(windowWidth, windowHeight).parent('canvas-container');
+  Lab.start({ maxHands: 2 });
 
-  // Seed ambient particles
   for (let i = 0; i < 80; i++) {
     ambientParticles.push({
-      x: random(w), y: random(h),
+      x: random(width), y: random(height),
       vx: random(-0.3, 0.3), vy: random(-0.3, 0.3),
       size: random(1, 3), alpha: random(30, 80)
     });
   }
-
-  videoElement = document.createElement('video');
-  videoElement.setAttribute('playsinline', '');
-  videoElement.setAttribute('autoplay', '');
-  videoElement.setAttribute('muted', '');
-  videoElement.style.display = 'none';
-  document.body.appendChild(videoElement);
-
-  initMediaPipe();
+  updateStatus();
 }
 
-function windowResized() {
-  let container = document.getElementById('canvas-container');
-  if (container) resizeCanvas(container.clientWidth, container.clientHeight);
-  else resizeCanvas(windowWidth, windowHeight);
+function windowResized() { resizeCanvas(windowWidth, windowHeight); }
+
+function hexToRgb(hexColor) {
+  const n = parseInt(hexColor.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-function initMediaPipe() {
-  if (typeof Hands === 'undefined') return;
-
-  mediaPipeHands = new Hands({
-    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`
-  });
-
-  mediaPipeHands.setOptions({
-    maxNumHands: 2,
-    modelComplexity: 0,
-    minDetectionConfidence: 0.5,
-    minTrackingConfidence: 0.5
-  });
-
-  mediaPipeHands.onResults((results) => {
-    detectedHands = results.multiHandLandmarks || [];
-  });
-
-  if (typeof Camera !== 'undefined') {
-    mediaPipeCamera = new Camera(videoElement, {
-      onFrame: async () => {
-        if (mediaPipeHands && videoElement.videoWidth > 0) {
-          await mediaPipeHands.send({ image: videoElement });
-        }
-      },
-      width: 640, height: 480
-    });
-    mediaPipeCamera.start().catch(() => {});
+/** A soft glowing ring: clear in the middle, brightest where the portal rim sits, fading outward. */
+function glowSprite(themeName) {
+  if (!glowSprites[themeName]) {
+    const [r, g, b] = hexToRgb(THEMES[themeName].glow);
+    const c = 'rgba(' + r + ',' + g + ',' + b + ',';
+    glowSprites[themeName] = Lab.fx.radialSprite(256, [[0, c + '0)'], [0.42, c + '0)'], [0.68, c + '0.55)'], [0.82, c + '0.22)'], [1, c + '0)']]);
   }
+  return glowSprites[themeName];
 }
 
-// ==========================================
-// MAIN DRAW LOOP
-// ==========================================
+// ------------------------------------------------------------------ draw
 function draw() {
+  Lab.update(width, height);
   background(5, 5, 16);
-
-  // Faint camera feed
-  if (videoElement && videoElement.readyState >= 2) {
-    push();
-    translate(width, 0);
-    scale(-1, 1);
-    tint(255, 20);
-    drawingContext.drawImage(videoElement, 0, 0, width, height);
-    noTint();
-    pop();
-  }
 
   updateAmbientParticles();
   processHands();
@@ -127,79 +72,35 @@ function draw() {
 
   renderAmbientParticles();
   renderPortals();
-  renderHandIndicators();
+  Lab.drawHands(drawingContext, 'rgba(255,255,255,0.8)');
 
   updateStatus();
 }
 
-// ==========================================
-// HAND PROCESSING
-// ==========================================
+// ------------------------------------------------------------------ hands
 function processHands() {
-  for (let i = 0; i < 2; i++) {
-    if (i >= detectedHands.length) {
-      handPositions[i] = null;
-      if (handPinchState[i]) {
-        handPinchState[i] = false;
-      }
-      continue;
-    }
-
-    let lm = detectedHands[i];
-    let thumbTip = lm[4];
-    let indexTip = lm[8];
-    let palm = lm[9];
-
-    let px = (1 - palm.x) * width;
-    let py = palm.y * height;
-    handPositions[i] = { x: px, y: py };
-
-    // Pinch detection
-    let pinchDist = Math.hypot(
-      (thumbTip.x - indexTip.x) * width,
-      (thumbTip.y - indexTip.y) * height
-    );
-
-    let wasPinching = handPinchState[i];
-    handPinchState[i] = pinchDist < 50;
-
-    // On pinch start, create or activate portal
-    if (handPinchState[i] && !wasPinching) {
-      openPortalAt(px, py);
-    }
-  }
-
-  // Mouse fallback
-  if (detectedHands.length === 0 && mouseIsPressed) {
-    handPositions[0] = { x: mouseX, y: mouseY };
+  for (const hand of Lab.hands) {
+    if (hand.pinchStart) openPortalAt(hand.pinchPoint.x, hand.pinchPoint.y);
   }
 }
 
-// ==========================================
-// PORTAL MANAGEMENT
-// ==========================================
+// ------------------------------------------------------------------ portals
 function openPortalAt(x, y) {
-  initAudio();
-
-  // Check if near existing portal
-  for (let p of portals) {
-    let d = Math.hypot(x - p.x, y - p.y);
-    if (d < p.radius + 50) {
-      p.targetRadius = p.targetRadius > 60 ? 0 : 120;
+  // Pinching an existing portal toggles it
+  for (const p of portals) {
+    if (Math.hypot(x - p.x, y - p.y) < p.radius + 50) {
+      p.targetRadius = p.targetRadius > 60 ? 0 : FULL_RADIUS;
       playPortalSound(p.targetRadius > 0);
       return;
     }
   }
 
-  // Create new portal
-  if (portals.length >= MAX_PORTALS) {
-    portals.shift();
-  }
+  if (portals.length >= MAX_PORTALS) portals.shift();
 
   portals.push({
-    x: x, y: y,
+    x, y,
     radius: 0,
-    targetRadius: 120,
+    targetRadius: FULL_RADIUS,
     openness: 0,
     theme: currentTheme,
     particles: [],
@@ -211,30 +112,33 @@ function openPortalAt(x, y) {
   playPortalSound(true);
 }
 
+function closeAllPortals() {
+  if (!portals.length) return;
+  portals = [];
+  playPortalSound(false);
+}
+
 function updatePortals() {
   for (let i = portals.length - 1; i >= 0; i--) {
-    let p = portals[i];
+    const p = portals[i];
 
-    // Animate radius
     p.radius = lerp(p.radius, p.targetRadius, 0.08);
-    p.openness = p.radius / 120;
+    p.openness = p.radius / FULL_RADIUS;
     p.rotation += 0.02;
 
-    // Remove closed portals
     if (p.targetRadius === 0 && p.radius < 2) {
       portals.splice(i, 1);
       continue;
     }
 
-    // Spawn swirl particles
-    if (p.openness > 0.2 && random() < 0.4) {
-      let angle = random(TWO_PI);
-      let dist = p.radius * random(0.8, 1.5);
+    // Swirl particles spiral inward
+    if (p.openness > 0.2 && random() < 0.4 * Lab.perf.quality) {
+      const angle = random(TWO_PI);
+      const d = p.radius * random(0.8, 1.5);
       p.particles.push({
-        x: p.x + cos(angle) * dist,
-        y: p.y + sin(angle) * dist,
-        angle: angle,
-        dist: dist,
+        x: p.x + cos(angle) * d,
+        y: p.y + sin(angle) * d,
+        angle, dist: d,
         speed: random(0.02, 0.06),
         life: 1.0,
         decay: random(0.01, 0.03),
@@ -242,23 +146,19 @@ function updatePortals() {
       });
     }
 
-    // Update swirl particles (spiral inward)
     for (let j = p.particles.length - 1; j >= 0; j--) {
-      let pt = p.particles[j];
+      const pt = p.particles[j];
       pt.angle += pt.speed;
-      pt.dist *= 0.985; // spiral inward
+      pt.dist *= 0.985;
       pt.x = p.x + cos(pt.angle) * pt.dist;
       pt.y = p.y + sin(pt.angle) * pt.dist;
       pt.life -= pt.decay;
-      if (pt.life <= 0 || pt.dist < 5) {
-        p.particles.splice(j, 1);
-      }
+      if (pt.life <= 0 || pt.dist < 5) p.particles.splice(j, 1);
     }
 
-    // Ripple effects when hand is near
-    for (let h of handPositions) {
-      if (!h) continue;
-      let d = Math.hypot(h.x - p.x, h.y - p.y);
+    // A hand close by ripples the surface
+    for (const hand of Lab.hands) {
+      const d = Math.hypot(hand.palm.x - p.x, hand.palm.y - p.y);
       if (d < p.radius * 1.5 && random() < 0.1) {
         p.ripples.push({ radius: 0, maxRadius: p.radius * 0.8, alpha: 200 });
       }
@@ -272,64 +172,59 @@ function updatePortals() {
   }
 }
 
-// ==========================================
-// RENDERING
-// ==========================================
+// ------------------------------------------------------------------ rendering
 function renderPortals() {
-  for (let p of portals) {
+  const ctx = drawingContext;
+  for (const p of portals) {
     if (p.radius < 1) continue;
-    let theme = THEMES[p.theme];
+    const theme = THEMES[p.theme];
 
     push();
     translate(p.x, p.y);
 
-    // Outer glow
-    drawingContext.shadowColor = theme.glow;
-    drawingContext.shadowBlur = 40 * p.openness;
+    // Outer glow: a stamped sprite, added on top of what is there
+    const glowR = (p.radius + 24) * 1.4;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = constrain(p.openness, 0, 1);
+    ctx.drawImage(glowSprite(p.theme), -glowR, -glowR, glowR * 2, glowR * 2);
+    ctx.restore();
 
-    // Event horizon ring (rotating)
+    // Event horizon rings, wobbling as they turn
     noFill();
     for (let ring = 3; ring >= 0; ring--) {
-      let r = p.radius + ring * 8;
-      let alpha = map(ring, 0, 3, 200, 30) * p.openness;
+      const r = p.radius + ring * 8;
+      const alpha = constrain(map(ring, 0, 3, 200, 30) * p.openness, 0, 255);
       stroke(theme.ring + hex(Math.floor(alpha), 2));
       strokeWeight(3 - ring * 0.5);
 
       beginShape();
       for (let a = 0; a < TWO_PI; a += 0.1) {
-        let wobble = sin(a * 3 + p.rotation * 2 + ring) * (4 + ring * 2) * p.openness;
-        let rx = cos(a) * (r + wobble);
-        let ry = sin(a) * (r + wobble);
-        vertex(rx, ry);
+        const wobble = sin(a * 3 + p.rotation * 2 + ring) * (4 + ring * 2) * p.openness;
+        vertex(cos(a) * (r + wobble), sin(a) * (r + wobble));
       }
       endShape(CLOSE);
     }
 
-    drawingContext.shadowBlur = 0;
-
-    // Inner portal (the "other dimension")
+    // The other world, clipped to the portal mouth
     push();
-    drawingContext.save();
-    drawingContext.beginPath();
-    drawingContext.arc(0, 0, p.radius * 0.95, 0, Math.PI * 2);
-    drawingContext.clip();
-
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, p.radius * 0.95, 0, Math.PI * 2);
+    ctx.clip();
     renderInnerScene(p);
-
-    drawingContext.restore();
+    ctx.restore();
     pop();
 
-    // Swirl particles
     noStroke();
-    for (let pt of p.particles) {
-      fill(theme.particle + hex(Math.floor(pt.life * 180), 2));
+    for (const pt of p.particles) {
+      fill(theme.particle + hex(Math.floor(constrain(pt.life, 0, 1) * 180), 2));
       circle(pt.x - p.x, pt.y - p.y, pt.size);
     }
 
-    // Ripples
     noFill();
-    for (let r of p.ripples) {
-      stroke(theme.glow + hex(Math.floor(r.alpha), 2));
+    for (const r of p.ripples) {
+      stroke(theme.glow + hex(Math.floor(constrain(r.alpha, 0, 255)), 2));
       strokeWeight(2);
       circle(0, 0, r.radius * 2);
     }
@@ -339,9 +234,9 @@ function renderPortals() {
 }
 
 function renderInnerScene(portal) {
-  let scene = SCENES[currentSceneIdx];
-  let t = (millis() - portal.birthTime) * 0.001;
-  let r = portal.radius;
+  const scene = SCENES[currentSceneIdx];
+  const t = (millis() - portal.birthTime) * 0.001;
+  const r = portal.radius;
 
   if (scene === 'starfield') {
     fill(5, 5, 30);
@@ -350,21 +245,21 @@ function renderInnerScene(portal) {
 
     fill(255, 255, 255);
     for (let i = 0; i < 40; i++) {
-      let sx = sin(i * 73.7 + t * 0.5) * r * 0.9;
-      let sy = cos(i * 127.3 + t * 0.3) * r * 0.9;
-      let sz = (sin(i * 31.1 + t) + 1) * 2 + 1;
+      const sx = sin(i * 73.7 + t * 0.5) * r * 0.9;
+      const sy = cos(i * 127.3 + t * 0.3) * r * 0.9;
+      const sz = (sin(i * 31.1 + t) + 1) * 2 + 1;
       circle(sx, sy, sz);
     }
 
-    // Nebula glow
+    // Nebula
     fill(79, 70, 229, 30);
     circle(sin(t * 0.2) * r * 0.3, cos(t * 0.3) * r * 0.3, r * 0.8);
     fill(168, 85, 247, 20);
     circle(cos(t * 0.15) * r * 0.4, sin(t * 0.25) * r * 0.2, r * 0.6);
 
   } else if (scene === 'ocean') {
-    // Deep ocean
     fill(5, 20, 50);
+    noStroke();
     rect(-r, -r, r * 2, r * 2);
 
     noFill();
@@ -373,33 +268,28 @@ function renderInnerScene(portal) {
       strokeWeight(2);
       beginShape();
       for (let x = -r; x <= r; x += 8) {
-        let y = sin(x * 0.03 + t * 2 + wave * 0.8) * (15 + wave * 5) + (wave - 4) * 20;
-        vertex(x, y);
+        vertex(x, sin(x * 0.03 + t * 2 + wave * 0.8) * (15 + wave * 5) + (wave - 4) * 20);
       }
       endShape();
     }
 
-    // Fish-like dots
+    // Fish
     fill(0, 240, 255, 120);
     noStroke();
     for (let i = 0; i < 6; i++) {
-      let fx = sin(i * 50 + t * (1 + i * 0.2)) * r * 0.7;
-      let fy = cos(i * 80 + t * 0.5) * r * 0.5;
-      circle(fx, fy, 4);
+      circle(sin(i * 50 + t * (1 + i * 0.2)) * r * 0.7, cos(i * 80 + t * 0.5) * r * 0.5, 4);
     }
 
   } else if (scene === 'fire') {
     fill(20, 5, 0);
+    noStroke();
     rect(-r, -r, r * 2, r * 2);
 
-    noStroke();
     for (let i = 0; i < 30; i++) {
-      let fx = sin(i * 47 + t) * r * 0.6;
-      let fy = r * 0.5 - abs(sin(i * 23 + t * 3)) * r;
-      let sz = (sin(i * 13 + t * 2) + 1) * 10 + 5;
-      let red = 255;
-      let green = map(sin(i * 7 + t * 2), -1, 1, 80, 200);
-      fill(red, green, 0, 100);
+      const fx = sin(i * 47 + t) * r * 0.6;
+      const fy = r * 0.5 - abs(sin(i * 23 + t * 3)) * r;
+      const sz = (sin(i * 13 + t * 2) + 1) * 10 + 5;
+      fill(255, map(sin(i * 7 + t * 2), -1, 1, 80, 200), 0, 100);
       circle(fx, fy, sz);
     }
 
@@ -408,51 +298,26 @@ function renderInnerScene(portal) {
 
   } else if (scene === 'matrix') {
     fill(0, 5, 0);
+    noStroke();
     rect(-r, -r, r * 2, r * 2);
 
-    fill(0, 255, 65);
-    textFont('JetBrains Mono');
+    textFont('monospace');
     textSize(12);
     textAlign(CENTER, CENTER);
     for (let col = 0; col < 8; col++) {
-      let x = (col - 3.5) * 25;
+      const x = (col - 3.5) * 25;
       for (let row = 0; row < 10; row++) {
-        let y = ((row * 20 + t * 60 + col * 30) % (r * 2)) - r;
-        let ch = String.fromCharCode(0x30A0 + Math.floor(sin(col * 50 + row * 30 + t) * 46 + 46));
-        let alpha = map(y, -r, r, 255, 30);
-        fill(0, 255, 65, alpha);
+        const y = ((row * 20 + t * 60 + col * 30) % (r * 2)) - r;
+        const ch = String.fromCharCode(0x30A0 + Math.floor(sin(col * 50 + row * 30 + t) * 46 + 46));
+        fill(0, 255, 65, map(y, -r, r, 255, 30));
         text(ch, x, y);
       }
     }
   }
 }
 
-function renderHandIndicators() {
-  push();
-  noFill();
-  for (let i = 0; i < 2; i++) {
-    let h = handPositions[i];
-    if (!h) continue;
-
-    let pinching = handPinchState[i];
-    if (pinching) {
-      stroke(79, 70, 229, 180);
-      strokeWeight(3);
-      circle(h.x, h.y, 30);
-      fill(79, 70, 229, 60);
-      noStroke();
-      circle(h.x, h.y, 20);
-    } else {
-      stroke(255, 255, 255, 60);
-      strokeWeight(1);
-      circle(h.x, h.y, 16);
-    }
-  }
-  pop();
-}
-
 function updateAmbientParticles() {
-  for (let p of ambientParticles) {
+  for (const p of ambientParticles) {
     p.x += p.vx;
     p.y += p.vy;
     if (p.x < 0) p.x = width;
@@ -460,18 +325,17 @@ function updateAmbientParticles() {
     if (p.y < 0) p.y = height;
     if (p.y > height) p.y = 0;
 
-    // Pull toward portals
-    for (let portal of portals) {
+    // Open portals pull the dust in
+    for (const portal of portals) {
       if (portal.openness < 0.3) continue;
-      let d = Math.hypot(p.x - portal.x, p.y - portal.y);
+      const d = Math.hypot(p.x - portal.x, p.y - portal.y);
       if (d < 300 && d > 20) {
-        let pull = (portal.openness * 0.3) / d;
+        const pull = (portal.openness * 0.3) / d;
         p.vx += (portal.x - p.x) * pull;
         p.vy += (portal.y - p.y) * pull;
       }
     }
 
-    // Dampen
     p.vx *= 0.98;
     p.vy *= 0.98;
   }
@@ -480,110 +344,49 @@ function updateAmbientParticles() {
 function renderAmbientParticles() {
   push();
   noStroke();
-  for (let p of ambientParticles) {
+  for (const p of ambientParticles) {
     fill(255, 255, 255, p.alpha);
     circle(p.x, p.y, p.size);
   }
   pop();
 }
 
-// ==========================================
-// CONTROLS
-// ==========================================
+// ------------------------------------------------------------------ controls
 function setPortalTheme(theme) {
+  if (!THEMES[theme]) return;
   currentTheme = theme;
   document.querySelectorAll('[id^="theme-"]').forEach(b => b.classList.remove('active'));
-  let btn = document.getElementById('theme-' + theme);
+  const btn = document.getElementById('theme-' + theme);
   if (btn) btn.classList.add('active');
 }
 
 function cycleScene() {
   currentSceneIdx = (currentSceneIdx + 1) % SCENES.length;
   updateStatus();
-  initAudio();
-  playTone(660, 0.12);
-}
-
-function toggleFullscreen() {
-  let fs = fullscreen();
-  fullscreen(!fs);
+  Lab.sound.tone(660, 0.12, 'sine', 0.1);
 }
 
 function keyPressed() {
-  initAudio();
   if (key === 'w' || key === 'W') cycleScene();
-  else if (key === 'f' || key === 'F') toggleFullscreen();
   else if (key === '1') setPortalTheme('blue');
   else if (key === '2') setPortalTheme('orange');
   else if (key === '3') setPortalTheme('green');
-  else if (key === 'c' || key === 'C') { portals = []; }
+  else if (key === 'c' || key === 'C') closeAllPortals();
 }
 
-function mousePressed() {
-  initAudio();
-  openPortalAt(mouseX, mouseY);
+// ------------------------------------------------------------------ status
+function setText(id, value) {
+  const el = document.getElementById(id);
+  if (el && el.textContent !== value) el.textContent = value;
 }
 
-// ==========================================
-// STATUS
-// ==========================================
 function updateStatus() {
-  let statusElem = document.getElementById('portal-status');
-  let sceneElem = document.getElementById('scene-name');
-
-  if (statusElem) {
-    let n = portals.filter(p => p.openness > 0.1).length;
-    statusElem.innerText = n > 0 ? n + ' portal' + (n > 1 ? 's' : '') + ' open' : 'Pinch to open portal';
-  }
-
-  if (sceneElem) {
-    let names = { starfield: 'Starfield', ocean: 'Deep Ocean', fire: 'Inferno', matrix: 'Matrix' };
-    sceneElem.innerText = names[SCENES[currentSceneIdx]];
-  }
+  const n = portals.filter(p => p.openness > 0.1).length;
+  setText('portal-status', n === 0 ? 'No portals open' : n === 1 ? '1 portal open' : n + ' portals open');
+  setText('scene-name', SCENE_NAMES[SCENES[currentSceneIdx]]);
 }
 
-// ==========================================
-// AUDIO
-// ==========================================
-function initAudio() {
-  if (!audioCtx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (AC) audioCtx = new AC();
-  }
-  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-}
-
-function playTone(freq, dur) {
-  if (!audioCtx) return;
-  try {
-    let osc = audioCtx.createOscillator();
-    let gain = audioCtx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-    gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + dur);
-  } catch (e) {}
-}
-
+// ------------------------------------------------------------------ sound
 function playPortalSound(opening) {
-  if (!audioCtx) return;
-  try {
-    let osc = audioCtx.createOscillator();
-    let gain = audioCtx.createGain();
-    osc.type = 'sine';
-    let startFreq = opening ? 200 : 600;
-    let endFreq = opening ? 600 : 200;
-    osc.frequency.setValueAtTime(startFreq, audioCtx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + 0.3);
-    gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + 0.35);
-  } catch (e) {}
+  Lab.sound.tone(opening ? 200 : 600, 0.35, 'sine', 0.12, opening ? 600 : 200);
 }

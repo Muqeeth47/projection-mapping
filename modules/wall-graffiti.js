@@ -1,14 +1,20 @@
-/* Wall Graffiti — spray paint on a brick wall with hand gestures */
+/**
+ * WALL GRAFFITI: spray paint on a brick wall.
+ *
+ *   Fist               sprays where the index fingertip is
+ *   Open hand          stops spraying and just aims
+ *   Shake side to side rattles the can
+ *   Mouse              hold the button to spray
+ *
+ * Keys: 1 to 5 colour, 6 7 8 spray size (small, medium, large), T stencil, C clean the wall.
+ * Camera, tracking, the mouse fallback and sound all come from core/lab-core.js.
+ */
 
-let hands, camera, videoEl;
-let handLandmarks = [];
 let W, H;
 
-// Paint layer (offscreen buffer)
-let paintLayer;
-let wallTexture;
+let paintLayer;      // p5 graphics the paint builds up in
+let wallTexture;     // brick wall, painted once per size, dark at the edges for the projector
 
-// Spray settings
 const SPRAY_COLORS = [
   [239, 68, 68],   // red
   [59, 130, 246],  // blue
@@ -21,8 +27,6 @@ let spraySize = 'M'; // S, M, L
 const SIZE_SPREAD = { S: 12, M: 28, L: 50 };
 const SIZE_DENSITY = { S: 15, M: 30, L: 50 };
 
-// State
-let isSpraying = false;
 let sprayCount = 0;
 let stencilMode = false;
 let stencilShape = 0; // 0=star,1=circle,2=arrow,3=heart
@@ -30,131 +34,64 @@ const STENCIL_NAMES = ['Star', 'Circle', 'Arrow', 'Heart'];
 let clearing = false;
 let clearAlpha = 255;
 
-// Drips
 let drips = [];
 
-// Shake detection
-let handXHistory = [];
-let shakeDetected = false;
+// Shake detection, per hand id
+const shakeHistory = new Map();   // hand.id -> [{ x, t }]
 let shakeCooldown = 0;
+let shakeShownUntil = 0;
 
-// Audio
-let audioCtx;
-let sprayNoiseNode = null;
-let sprayGainNode = null;
-
-// Mouse fallback
-let mouseDown = false;
-
-function getAudio() {
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  return audioCtx;
-}
-
-function startSpraySound() {
-  const ctx = getAudio();
-  if (sprayNoiseNode) return;
-
-  const bufSize = ctx.sampleRate * 2;
-  const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
-
-  sprayNoiseNode = ctx.createBufferSource();
-  sprayNoiseNode.buffer = buf;
-  sprayNoiseNode.loop = true;
-
-  const bandpass = ctx.createBiquadFilter();
-  bandpass.type = 'bandpass';
-  bandpass.frequency.value = 4000;
-  bandpass.Q.value = 0.8;
-
-  sprayGainNode = ctx.createGain();
-  sprayGainNode.gain.value = 0.06;
-
-  sprayNoiseNode.connect(bandpass).connect(sprayGainNode).connect(ctx.destination);
-  sprayNoiseNode.start();
-}
-
-function stopSpraySound() {
-  if (sprayNoiseNode) {
-    try { sprayNoiseNode.stop(); } catch (e) {}
-    sprayNoiseNode.disconnect();
-    sprayNoiseNode = null;
-    sprayGainNode = null;
-  }
-}
+let sprayHiss = null;
 
 function playShakeSound() {
-  const ctx = getAudio();
-  for (let i = 0; i < 4; i++) {
-    const buf = ctx.createBuffer(1, ctx.sampleRate * 0.04, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let j = 0; j < data.length; j++) data[j] = (Math.random() * 2 - 1) * 0.12;
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.1, ctx.currentTime + i * 0.06);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.06 + 0.04);
-    src.connect(g).connect(ctx.destination);
-    src.start(ctx.currentTime + i * 0.06);
-  }
+  for (let i = 0; i < 4; i++) setTimeout(() => Lab.sound.noise(0.04, 0.1, 2600, 0.6), i * 60);
 }
 
-function playDripSound() {
-  const ctx = getAudio();
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(600, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(200, ctx.currentTime + 0.08);
-  g.gain.setValueAtTime(0.04, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
-  osc.connect(g).connect(ctx.destination);
-  osc.start(); osc.stop(ctx.currentTime + 0.12);
-}
+function playDripSound() { Lab.sound.tone(600, 0.12, 'sine', 0.04, 200); }
 
 // ===== WALL TEXTURE =====
 function generateWallTexture() {
-  wallTexture = createGraphics(W, H);
-  wallTexture.loadPixels();
+  wallTexture = Lab.fx.offscreen(W, H);
+  const g = wallTexture.getContext('2d');
+  const img = g.createImageData(W, H);
+  const px = img.data;
+  const rnd = Lab.fx.rng(7);
 
   const brickH = 28;
   const brickW = 60;
   const mortarW = 3;
 
   for (let y = 0; y < H; y++) {
+    const row = Math.floor(y / (brickH + mortarW));
+    const offsetX = (row % 2 === 0) ? 0 : brickW / 2;
+    const by = y % (brickH + mortarW);
+    const rowTint = (row * 17) % 30 - 15;
     for (let x = 0; x < W; x++) {
-      let row = Math.floor(y / (brickH + mortarW));
-      let offsetX = (row % 2 === 0) ? 0 : brickW / 2;
-      let bx = (x + offsetX) % (brickW + mortarW);
-      let by = y % (brickH + mortarW);
+      const bx = (x + offsetX) % (brickW + mortarW);
+      const isMortar = bx >= brickW || by >= brickH;
 
-      let isMortar = bx >= brickW || by >= brickH;
-
-      let r, g, b;
+      let r, gg, b;
       if (isMortar) {
-        let base = 90 + Math.random() * 15;
-        r = base; g = base - 5; b = base - 8;
+        const base = 90 + rnd() * 15;
+        r = base; gg = base - 5; b = base - 8;
       } else {
-        let base = 130 + Math.random() * 25;
-        let rowTint = (row * 17) % 30 - 15;
-        r = base + rowTint + 15;
-        g = base + rowTint - 10;
-        b = base + rowTint - 25;
-        // surface noise
-        let noise = Math.random() * 12 - 6;
-        r += noise; g += noise; b += noise;
+        const base = 130 + rnd() * 25;
+        const grain = rnd() * 12 - 6;
+        r = base + rowTint + 15 + grain;
+        gg = base + rowTint - 10 + grain;
+        b = base + rowTint - 25 + grain;
       }
 
-      let idx = (y * W + x) * 4;
-      wallTexture.pixels[idx] = Math.max(0, Math.min(255, r));
-      wallTexture.pixels[idx + 1] = Math.max(0, Math.min(255, g));
-      wallTexture.pixels[idx + 2] = Math.max(0, Math.min(255, b));
-      wallTexture.pixels[idx + 3] = 255;
+      const idx = (y * W + x) * 4;
+      px[idx] = Math.max(0, Math.min(255, r));
+      px[idx + 1] = Math.max(0, Math.min(255, gg));
+      px[idx + 2] = Math.max(0, Math.min(255, b));
+      px[idx + 3] = 255;
     }
   }
-  wallTexture.updatePixels();
+  g.putImageData(img, 0, 0);
+  // A projector cannot throw black, so the wall fades out before it reaches the edge of the picture.
+  g.drawImage(Lab.fx.edgeShade(W, H), 0, 0);
 }
 
 // ===== STENCIL SHAPES =====
@@ -220,9 +157,7 @@ function sprayAt(x, y) {
   }
 
   sprayCount++;
-  if (sprayCount % 10 === 0) {
-    document.getElementById('spray-count').textContent = sprayCount + ' sprays';
-  }
+  if (sprayCount % 10 === 0) showSprayCount();
 
   // Check for drip opportunity
   if (Math.random() < 0.008 * density / 30) {
@@ -238,91 +173,93 @@ function sprayAt(x, y) {
   }
 }
 
-// ===== FIST DETECTION =====
-function isFist(landmarks) {
-  // fingertips: 8,12,16,20; corresponding MCPs: 5,9,13,17
-  const tips = [8, 12, 16, 20];
-  const mcps = [5, 9, 13, 17];
-  let curled = 0;
-  for (let i = 0; i < tips.length; i++) {
-    if (landmarks[tips[i]].y > landmarks[mcps[i]].y) curled++;
-  }
-  return curled >= 3;
+function showSprayCount() {
+  const el = document.getElementById('spray-count');
+  if (el) el.textContent = sprayCount ? sprayCount + ' sprays' : '';
 }
 
-// ===== SHAKE DETECTION =====
-function detectShake(hand) {
-  let palmX = hand[9].x * W;
-  handXHistory.push({ x: palmX, t: millis() });
-  if (handXHistory.length > 15) handXHistory.shift();
+// ===== HANDS =====
+/** Where a hand aims: the index fingertip, or the cursor itself for the mouse. */
+function aimPoint(hand) {
+  return hand.mouse ? { x: Lab.pointer.x, y: Lab.pointer.y } : hand.index;
+}
 
-  if (handXHistory.length < 8) return false;
+/** A closed hand sprays. The engine's `fist` goes false when thumb and finger touch, so count fingers instead. */
+function isSpraying(hand) {
+  return hand.mouse ? hand.pinch : hand.extended === 0;
+}
+
+function detectShake(hand) {
+  let hist = shakeHistory.get(hand.id);
+  if (!hist) { hist = []; shakeHistory.set(hand.id, hist); }
+  hist.push({ x: hand.pts[9].x, t: millis() });
+  if (hist.length > 15) hist.shift();
+  if (hist.length < 8) return false;
 
   let reversals = 0;
-  for (let i = 2; i < handXHistory.length; i++) {
-    let d1 = handXHistory[i - 1].x - handXHistory[i - 2].x;
-    let d2 = handXHistory[i].x - handXHistory[i - 1].x;
+  for (let i = 2; i < hist.length; i++) {
+    const d1 = hist[i - 1].x - hist[i - 2].x;
+    const d2 = hist[i].x - hist[i - 1].x;
     if (d1 * d2 < 0 && Math.abs(d2) > 5) reversals++;
   }
-
-  let dt = handXHistory[handXHistory.length - 1].t - handXHistory[0].t;
-  return reversals >= 4 && dt < 600;
+  return reversals >= 4 && hist[hist.length - 1].t - hist[0].t < 600;
 }
 
-// ===== HAND INTERACTION =====
 function handleHands() {
-  if (handLandmarks.length === 0) {
-    if (isSpraying) { isSpraying = false; stopSpraySound(); }
-    return;
+  let anySpray = false;
+  if (shakeCooldown > 0) shakeCooldown--;
+
+  for (const id of shakeHistory.keys()) {
+    if (!Lab.hands.some(h => h.id === id)) shakeHistory.delete(id);
   }
 
-  for (let hand of handLandmarks) {
-    let indexX = hand[8].x * W;
-    let indexY = hand[8].y * H;
-
-    // Shake detection
-    if (shakeCooldown > 0) shakeCooldown--;
-    if (detectShake(hand) && shakeCooldown <= 0) {
-      shakeDetected = true;
+  for (const hand of Lab.hands) {
+    if (!hand.mouse && detectShake(hand) && shakeCooldown <= 0) {
       shakeCooldown = 60;
+      shakeShownUntil = millis() + 600;
+      shakeHistory.set(hand.id, []);
       playShakeSound();
     }
 
-    // Fist → spray
-    if (isFist(hand)) {
-      if (!isSpraying) { isSpraying = true; startSpraySound(); }
-      sprayAt(indexX, indexY);
-    } else {
-      if (isSpraying) { isSpraying = false; stopSpraySound(); }
+    if (isSpraying(hand)) {
+      const p = aimPoint(hand);
+      sprayAt(p.x, p.y);
+      anySpray = true;
     }
   }
+
+  if (!sprayHiss) sprayHiss = Lab.sound.hiss(4000);
+  sprayHiss.level(anySpray && !clearing ? 0.06 : 0);
 }
 
 // ===== P5.JS =====
 function setup() {
-  const c = createCanvas(windowWidth, windowHeight);
-  c.parent('canvas-container');
+  pixelDensity(1);
+  createCanvas(windowWidth, windowHeight).parent('canvas-container');
+  Lab.start({ maxHands: 2 });
   W = width; H = height;
   paintLayer = createGraphics(W, H);
   paintLayer.clear();
   generateWallTexture();
-  initMediaPipe();
 }
 
 function windowResized() {
   resizeCanvas(windowWidth, windowHeight);
-  let oldPaint = paintLayer;
+  const oldPaint = paintLayer;
   W = width; H = height;
   paintLayer = createGraphics(W, H);
   paintLayer.image(oldPaint, 0, 0);
+  oldPaint.remove();
   generateWallTexture();
 }
 
 function draw() {
-  // Draw wall
-  image(wallTexture, 0, 0);
+  Lab.update(width, height);
+  const ctx = drawingContext;
 
-  // Clearing animation
+  ctx.drawImage(wallTexture, 0, 0);
+
+  // Cleaning the wall: the paint fades out, then the layer is wiped
   if (clearing) {
     clearAlpha -= 6;
     if (clearAlpha <= 0) {
@@ -330,18 +267,17 @@ function draw() {
       clearing = false;
       clearAlpha = 255;
       drips = [];
-    } else {
-      tint(255, clearAlpha);
     }
   }
 
-  // Draw paint
-  image(paintLayer, 0, 0);
-  noTint();
+  ctx.save();
+  ctx.globalAlpha = clearing ? clearAlpha / 255 : 1;
+  ctx.drawImage(paintLayer.elt, 0, 0, W, H);
+  ctx.restore();
 
-  // Update and draw drips
+  // Drips run down and leave their trail in the paint
   paintLayer.noStroke();
-  for (let d of drips) {
+  for (const d of drips) {
     d.y += d.speed;
     d.alpha -= 0.3;
     paintLayer.fill(d.col[0], d.col[1], d.col[2], Math.max(0, d.alpha * 0.3));
@@ -349,49 +285,35 @@ function draw() {
   }
   drips = drips.filter(d => d.alpha > 0 && d.y < H);
 
-  // Hand interaction
   handleHands();
 
-  // Draw stencil outline if stencil mode
-  if (stencilMode && handLandmarks.length > 0) {
-    let hand = handLandmarks[0];
-    let cx = hand[8].x * W;
-    let cy = hand[8].y * H;
-    drawStencilOutline(cx, cy);
+  if (stencilMode && Lab.hands.length > 0) {
+    const p = aimPoint(Lab.hands[0]);
+    drawStencilOutline(p.x, p.y);
   }
 
-  // Draw hand cursor
+  // Spray can cursor: a dot where the paint lands, with the spray width round it while spraying
   noStroke();
-  for (let hand of handLandmarks) {
-    let ix = hand[8].x * W;
-    let iy = hand[8].y * H;
-    let fist = isFist(hand);
-
-    // Spray can cursor
-    if (fist) {
-      fill(SPRAY_COLORS[currentColorIdx][0], SPRAY_COLORS[currentColorIdx][1], SPRAY_COLORS[currentColorIdx][2], 100);
-      let s = SIZE_SPREAD[spraySize] * 2;
-      ellipse(ix, iy, s, s);
+  const col = SPRAY_COLORS[currentColorIdx];
+  for (const hand of Lab.hands) {
+    const p = aimPoint(hand);
+    const on = isSpraying(hand);
+    if (on) {
+      fill(col[0], col[1], col[2], 100);
+      const s = SIZE_SPREAD[spraySize] * 2;
+      ellipse(p.x, p.y, s, s);
     }
-    fill(255, 255, 255, fist ? 200 : 80);
-    ellipse(ix, iy, fist ? 10 : 16, fist ? 10 : 16);
+    fill(255, 255, 255, on ? 200 : 80);
+    ellipse(p.x, p.y, on ? 10 : 16, on ? 10 : 16);
   }
 
-  // Mouse spraying
-  if (mouseDown && handLandmarks.length === 0) {
-    if (!isSpraying) { isSpraying = true; startSpraySound(); }
-    sprayAt(mouseX, mouseY);
-  }
-
-  // Shake indicator
-  if (shakeDetected) {
+  if (millis() < shakeShownUntil) {
     fill(255, 255, 255, 200);
     noStroke();
     textFont('Fredoka');
     textSize(20);
     textAlign(CENTER);
-    text('SHAKE!', W / 2, H / 2);
-    shakeDetected = false;
+    text('Shake', W / 2, H / 2);
   }
 }
 
@@ -439,21 +361,26 @@ function drawStencilOutline(cx, cy) {
   noStroke();
 }
 
-// ===== GLOBALS =====
+// ===== CONTROLS =====
 function setSprayColor(idx) {
+  if (!SPRAY_COLORS[idx]) return;
   currentColorIdx = idx;
-  document.querySelectorAll('.color-swatch').forEach((el, i) => {
-    el.classList.toggle('active', i === idx);
+  SPRAY_COLORS.forEach((c, i) => {
+    const el = document.getElementById('color-' + i);
+    if (el) el.classList.toggle('active', i === idx);
   });
 }
 
 function setSpraySize(size) {
+  if (!SIZE_SPREAD[size]) return;
   spraySize = size;
   ['S', 'M', 'L'].forEach(s => {
-    document.getElementById('size-' + s).classList.toggle('active', s === size);
+    const el = document.getElementById('size-' + s);
+    if (el) el.classList.toggle('active', s === size);
   });
 }
 
+/** Steps through star, circle, arrow, heart, then back to free spray. */
 function toggleStencil() {
   if (!stencilMode) {
     stencilMode = true;
@@ -465,16 +392,12 @@ function toggleStencil() {
       stencilShape = 0;
     }
   }
-  let btn = document.getElementById('stencil-btn');
-  if (stencilMode) {
-    btn.classList.add('active');
-    btn.textContent = STENCIL_NAMES[stencilShape];
-    document.getElementById('graffiti-mode').textContent = 'Stencil: ' + STENCIL_NAMES[stencilShape];
-  } else {
-    btn.classList.remove('active');
-    btn.textContent = 'Stencil';
-    document.getElementById('graffiti-mode').textContent = 'Free Spray';
-  }
+  const btn = document.getElementById('stencil-btn');
+  const label = document.getElementById('stencil-label');
+  const mode = document.getElementById('graffiti-mode');
+  if (btn) btn.classList.toggle('active', stencilMode);
+  if (label) label.textContent = stencilMode ? STENCIL_NAMES[stencilShape] : 'Stencil';
+  if (mode) mode.textContent = stencilMode ? STENCIL_NAMES[stencilShape] + ' stencil' : 'Free spray';
 }
 
 function clearWall() {
@@ -487,39 +410,12 @@ window.setSpraySize = setSpraySize;
 window.toggleStencil = toggleStencil;
 window.clearWall = clearWall;
 
-// Mouse fallback
-document.addEventListener('mousedown', () => { mouseDown = true; });
-document.addEventListener('mouseup', () => {
-  mouseDown = false;
-  if (isSpraying && handLandmarks.length === 0) { isSpraying = false; stopSpraySound(); }
-});
-
-// Keyboard shortcuts
-document.addEventListener('keydown', e => {
-  if (e.key >= '1' && e.key <= '5') setSprayColor(parseInt(e.key) - 1);
-  if (e.key === 'c' || e.key === 'C') clearWall();
-  if (e.key === 't' || e.key === 'T') toggleStencil();
-  if (e.key === 's') setSpraySize('S');
-  if (e.key === 'm') setSpraySize('M');
-  if (e.key === 'l') setSpraySize('L');
-});
-
-// ===== MEDIAPIPE =====
-function initMediaPipe() {
-  videoEl = document.createElement('video');
-  videoEl.setAttribute('playsinline', '');
-  videoEl.style.display = 'none';
-  document.body.appendChild(videoEl);
-
-  hands = new Hands({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}` });
-  hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5 });
-  hands.onResults(results => {
-    handLandmarks = results.multiHandLandmarks || [];
-  });
-
-  camera = new Camera(videoEl, {
-    onFrame: async () => { await hands.send({ image: videoEl }); },
-    width: 640, height: 480
-  });
-  camera.start();
+// Size keys moved from S, M, L to 6, 7, 8: the engine uses M for mute.
+function keyPressed() {
+  if (key.length === 1 && key >= '1' && key <= '5') setSprayColor(parseInt(key, 10) - 1);
+  else if (key === '6') setSpraySize('S');
+  else if (key === '7') setSpraySize('M');
+  else if (key === '8') setSpraySize('L');
+  else if (key === 'c' || key === 'C') clearWall();
+  else if (key === 't' || key === 'T') toggleStencil();
 }

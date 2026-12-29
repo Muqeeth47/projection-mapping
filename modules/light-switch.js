@@ -1,26 +1,19 @@
 /**
- * LIGHT SWITCH — Flick the Light On & Off
- * A virtual light switch projected on the wall. Swipe up/down to toggle.
- * The entire room scene transitions between light and dark states.
- * Inspired by @buildwbrendan's "How I Made a Light Switch" projection mapping.
- * Technologies: p5.js, Google MediaPipe Hands, Scene Rendering
+ * LIGHT SWITCH: a wall switch that lights a drawn room.
+ *
+ *   Flick a fingertip up or down across the switch to turn the light on or off.
+ *   Pinch the switch (or click it) to toggle it.
+ *
+ * Keys: Space or S toggles the light, 1 to 3 pick a room.
  */
-
-// ==========================================
-// GLOBAL STATE
-// ==========================================
-let videoElement = null;
-let mediaPipeHands = null;
-let mediaPipeCamera = null;
-let detectedHands = [];
 
 // Light state
 let lightOn = false;
 let lightBrightness = 0; // 0 = dark, 1 = fully lit (animated)
 let switchPosition = 0;  // 0 = down (off), 1 = up (on) (animated)
 
-// Switch flick detection
-let indexTipHistory = []; // last N index finger Y positions for swipe detection
+// Flick detection: recent fingertip heights per hand
+let tipHistory = new Map(); // hand.id -> [{ y, time }]
 const FLICK_HISTORY_SIZE = 8;
 let lastFlickTime = 0;
 const FLICK_COOLDOWN = 500;
@@ -31,10 +24,8 @@ let currentScene = 'bedroom';
 // Room furniture (generated per scene)
 let roomElements = [];
 
-// Hand cursor
-let handCursorX = 0;
-let handCursorY = 0;
-let handVisible = false;
+// One cursor per hand this frame: { x, y }
+let cursors = [];
 
 // Switch plate position (center of screen)
 let switchPlateX = 0;
@@ -45,72 +36,31 @@ let switchPlateH = 130;
 // Dust particles (visible in light beams)
 let dustParticles = [];
 
-let audioCtx = null;
+let edgeShade = null;
 
 // ==========================================
 // SETUP
 // ==========================================
 function setup() {
-  let container = document.getElementById('canvas-container');
-  let w = container ? container.clientWidth : windowWidth;
-  let h = container ? container.clientHeight : windowHeight;
-  let canvas = createCanvas(w, h);
-  canvas.parent('canvas-container');
+  pixelDensity(1);
+  createCanvas(windowWidth, windowHeight).parent('canvas-container');
+  Lab.start({ maxHands: 2 });
 
   switchPlateX = width / 2;
   switchPlateY = height / 2;
 
   generateScene();
   generateDust();
-
-  videoElement = document.createElement('video');
-  videoElement.setAttribute('playsinline', '');
-  videoElement.setAttribute('autoplay', '');
-  videoElement.setAttribute('muted', '');
-  videoElement.style.display = 'none';
-  document.body.appendChild(videoElement);
-
-  initMediaPipe();
+  edgeShade = Lab.fx.edgeShade(width, height);
 }
 
 function windowResized() {
-  let container = document.getElementById('canvas-container');
-  if (container) resizeCanvas(container.clientWidth, container.clientHeight);
-  else resizeCanvas(windowWidth, windowHeight);
+  resizeCanvas(windowWidth, windowHeight);
   switchPlateX = width / 2;
   switchPlateY = height / 2;
   generateScene();
-}
-
-function initMediaPipe() {
-  if (typeof Hands === 'undefined') return;
-
-  mediaPipeHands = new Hands({
-    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`
-  });
-
-  mediaPipeHands.setOptions({
-    maxNumHands: 1,
-    modelComplexity: 0,
-    minDetectionConfidence: 0.5,
-    minTrackingConfidence: 0.5
-  });
-
-  mediaPipeHands.onResults((results) => {
-    detectedHands = results.multiHandLandmarks || [];
-  });
-
-  if (typeof Camera !== 'undefined') {
-    mediaPipeCamera = new Camera(videoElement, {
-      onFrame: async () => {
-        if (mediaPipeHands && videoElement.videoWidth > 0) {
-          await mediaPipeHands.send({ image: videoElement });
-        }
-      },
-      width: 640, height: 480
-    });
-    mediaPipeCamera.start().catch(() => {});
-  }
+  generateDust();
+  edgeShade = Lab.fx.edgeShade(width, height);
 }
 
 // ==========================================
@@ -167,6 +117,8 @@ function generateDust() {
 // MAIN DRAW LOOP
 // ==========================================
 function draw() {
+  Lab.update(width, height);
+
   // Animate brightness
   let targetBrightness = lightOn ? 1.0 : 0.0;
   lightBrightness = lerp(lightBrightness, targetBrightness, 0.06);
@@ -179,17 +131,6 @@ function draw() {
   let bgG = lerp(10, 235, lightBrightness);
   let bgB = lerp(15, 230, lightBrightness);
   background(bgR, bgG, bgB);
-
-  // Faint camera feed
-  if (videoElement && videoElement.readyState >= 2) {
-    push();
-    translate(width, 0);
-    scale(-1, 1);
-    tint(255, 15);
-    drawingContext.drawImage(videoElement, 0, 0, width, height);
-    noTint();
-    pop();
-  }
 
   // Wall texture
   renderWallTexture();
@@ -206,7 +147,9 @@ function draw() {
   // Light switch plate & toggle
   renderSwitch();
 
-  // Hand tracking & flick detection
+  // Keep the edges of the lit room dark: a projector cannot throw black
+  if (lightBrightness > 0.01) drawingContext.drawImage(edgeShade, 0, 0);
+
   processHands();
   renderHandCursor();
 
@@ -456,15 +399,15 @@ function renderSwitch() {
   // ON/OFF labels
   fill(lerp(60, 180, lightBrightness));
   noStroke();
-  textFont('JetBrains Mono');
-  textSize(9);
+  textFont('Familjen Grotesk, system-ui, sans-serif');
+  textSize(10);
   textAlign(CENTER, CENTER);
-  text('ON', cx, cy - 32);
-  text('OFF', cx, cy + 32);
+  text('On', cx, cy - 33);
+  text('Off', cx, cy + 33);
 
   // Highlight when hand is near
-  if (handVisible) {
-    let d = Math.hypot(handCursorX - cx, handCursorY - cy);
+  for (const c of cursors) {
+    let d = Math.hypot(c.x - cx, c.y - cy);
     if (d < 100) {
       noFill();
       stroke(251, 191, 36, map(d, 0, 100, 150, 0));
@@ -480,85 +423,75 @@ function renderSwitch() {
 // HAND PROCESSING & FLICK DETECTION
 // ==========================================
 function processHands() {
-  if (detectedHands.length > 0) {
-    let lm = detectedHands[0];
-    let indexTip = lm[8];
+  cursors = [];
+  const now = millis();
+  const live = new Set();
 
-    handCursorX = (1 - indexTip.x) * width;
-    handCursorY = indexTip.y * height;
-    handVisible = true;
+  for (const hand of Lab.hands) {
+    live.add(hand.id);
+    // The mouse stands in as a fingertip at the pointer itself.
+    const tip = hand.mouse ? Lab.pointer : hand.index;
+    const x = tip.x, y = tip.y;
+    cursors.push({ x, y });
 
-    // Track index finger Y for flick detection
-    indexTipHistory.push({ y: handCursorY, time: millis() });
-    if (indexTipHistory.length > FLICK_HISTORY_SIZE) indexTipHistory.shift();
+    const d = Math.hypot(x - switchPlateX, y - switchPlateY);
 
-    // Detect flick (rapid Y movement near the switch)
-    let d = Math.hypot(handCursorX - switchPlateX, handCursorY - switchPlateY);
-    if (d < 120 && indexTipHistory.length >= 4) {
-      let now = millis();
-      if (now - lastFlickTime > FLICK_COOLDOWN) {
-        let oldest = indexTipHistory[0];
-        let newest = indexTipHistory[indexTipHistory.length - 1];
-        let dy = newest.y - oldest.y;
-        let dt = newest.time - oldest.time;
+    // Pinch (or click) on the switch toggles it
+    if (hand.pinchStart && d < 80 && now - lastFlickTime > FLICK_COOLDOWN) {
+      flickSwitch(!lightOn);
+      continue;
+    }
 
-        if (dt > 0 && dt < 400) {
-          let speed = Math.abs(dy) / dt;
-          if (speed > 0.3) { // fast enough flick
-            if (dy < -30 && !lightOn) {
-              flickSwitch(true);
-            } else if (dy > 30 && lightOn) {
-              flickSwitch(false);
-            }
-          }
-        }
+    let history = tipHistory.get(hand.id);
+    if (!history) { history = []; tipHistory.set(hand.id, history); }
+    history.push({ y, time: now });
+    if (history.length > FLICK_HISTORY_SIZE) history.shift();
+
+    // A flick is a fast up or down move near the switch
+    if (d < 120 && history.length >= 4 && now - lastFlickTime > FLICK_COOLDOWN) {
+      const oldest = history[0];
+      const newest = history[history.length - 1];
+      const dy = newest.y - oldest.y;
+      const dt = newest.time - oldest.time;
+
+      if (dt > 0 && dt < 400 && Math.abs(dy) / dt > 0.3) {
+        if (dy < -30 && !lightOn) flickSwitch(true);
+        else if (dy > 30 && lightOn) flickSwitch(false);
       }
     }
-  } else {
-    handVisible = false;
-    indexTipHistory = [];
-
-    // Mouse fallback
-    if (mouseIsPressed) {
-      handCursorX = mouseX;
-      handCursorY = mouseY;
-      handVisible = true;
-    }
   }
+
+  for (const id of tipHistory.keys()) if (!live.has(id)) tipHistory.delete(id);
 }
 
 function flickSwitch(on) {
   lightOn = on;
   lastFlickTime = millis();
-  initAudio();
   playFlickSound(on);
-  indexTipHistory = [];
+  tipHistory.clear();
 }
 
 function renderHandCursor() {
-  if (!handVisible) return;
+  if (!cursors.length) return;
 
   push();
   noStroke();
+  let near = false;
+  for (const c of cursors) {
+    // Finger dot
+    fill(251, 191, 36, 150);
+    circle(c.x, c.y, 14);
+    fill(255, 255, 255, 200);
+    circle(c.x, c.y, 6);
+    if (Math.hypot(c.x - switchPlateX, c.y - switchPlateY) < 120) near = true;
+  }
 
-  // Finger dot
-  fill(251, 191, 36, 150);
-  circle(handCursorX, handCursorY, 14);
-  fill(255, 255, 255, 200);
-  circle(handCursorX, handCursorY, 6);
-
-  // Direction hint arrows near switch
-  let d = Math.hypot(handCursorX - switchPlateX, handCursorY - switchPlateY);
-  if (d < 120) {
-    fill(251, 191, 36, 80);
-    textAlign(CENTER, CENTER);
-    textFont('Fredoka');
-    textSize(16);
-    if (lightOn) {
-      text('↓', switchPlateX, switchPlateY + 55);
-    } else {
-      text('↑', switchPlateX, switchPlateY - 55);
-    }
+  // A small pointer by the switch shows which way to flick
+  if (near) {
+    fill(251, 191, 36, 110);
+    const dir = lightOn ? 1 : -1;
+    const ty = switchPlateY + dir * (switchPlateH / 2 + 16);
+    triangle(switchPlateX - 9, ty, switchPlateX + 9, ty, switchPlateX, ty + dir * 12);
   }
   pop();
 }
@@ -569,83 +502,39 @@ function renderHandCursor() {
 function setScene(scene) {
   currentScene = scene;
   generateScene();
-}
-
-function toggleFullscreen() {
-  let fs = fullscreen();
-  fullscreen(!fs);
+  for (const name of ['bedroom', 'hallway', 'studio']) {
+    const b = document.getElementById('scene-' + name);
+    if (b) b.classList.toggle('active', name === scene);
+  }
 }
 
 function keyPressed() {
-  initAudio();
   if (key === ' ' || key === 's' || key === 'S') {
     flickSwitch(!lightOn);
-  } else if (key === 'f' || key === 'F') toggleFullscreen();
-  else if (key === '1') setScene('bedroom');
+    return false;
+  } else if (key === '1') setScene('bedroom');
   else if (key === '2') setScene('hallway');
   else if (key === '3') setScene('studio');
-}
-
-function mousePressed() {
-  initAudio();
-  let d = Math.hypot(mouseX - switchPlateX, mouseY - switchPlateY);
-  if (d < 80) {
-    flickSwitch(!lightOn);
-  }
 }
 
 // ==========================================
 // STATUS
 // ==========================================
+let shownStatus = '';
 function updateStatus() {
-  let elem = document.getElementById('light-status');
-  if (elem) {
-    elem.innerText = lightOn ?
-      'Lights ON - Flick down to turn off' :
-      'Lights OFF - Flick the switch up!';
-    elem.style.color = lightOn ? '#fbbf24' : '#94a3b8';
-  }
+  const text = lightOn ? 'Light is on' : 'Light is off';
+  if (text === shownStatus) return;
+  shownStatus = text;
+  const elem = document.getElementById('light-status');
+  if (elem) elem.textContent = text;
 }
 
 // ==========================================
-// AUDIO
+// SOUND
 // ==========================================
-function initAudio() {
-  if (!audioCtx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (AC) audioCtx = new AC();
-  }
-  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-}
-
 function playFlickSound(on) {
-  if (!audioCtx) return;
-  try {
-    // Mechanical click sound
-    let osc = audioCtx.createOscillator();
-    let gain = audioCtx.createGain();
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(on ? 1200 : 800, audioCtx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(200, audioCtx.currentTime + 0.04);
-    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.06);
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + 0.06);
-
-    // Electrical hum when turning on
-    if (on) {
-      let hum = audioCtx.createOscillator();
-      let humGain = audioCtx.createGain();
-      hum.type = 'sine';
-      hum.frequency.setValueAtTime(120, audioCtx.currentTime);
-      humGain.gain.setValueAtTime(0.05, audioCtx.currentTime + 0.05);
-      humGain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
-      hum.connect(humGain);
-      humGain.connect(audioCtx.destination);
-      hum.start(audioCtx.currentTime + 0.05);
-      hum.stop(audioCtx.currentTime + 0.3);
-    }
-  } catch (e) {}
+  // Mechanical click
+  Lab.sound.tone(on ? 1200 : 800, 0.06, 'square', 0.1, 200);
+  // Electrical hum when turning on
+  if (on) setTimeout(() => Lab.sound.tone(120, 0.25, 'sine', 0.05), 50);
 }

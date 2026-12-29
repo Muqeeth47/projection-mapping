@@ -1,74 +1,42 @@
-/* Projected Shelf — grab, rearrange, and throw objects on wall-projected shelves */
+/**
+ * PROJECTED SHELF: shelves on the wall with things on them to grab, move and throw.
+ *
+ *   Pinch near a thing   picks it up (the nearest one within reach)
+ *   Move while pinching  carries it
+ *   Let go               drops it, or throws it if the hand was moving
+ *
+ * Keys: 1 2 3 shelf style, R put everything back.
+ * Camera, tracking, the mouse fallback and sound all come from core/lab-core.js.
+ */
 
-let hands, camera, videoEl;
-let handLandmarks = [];
 let W, H;
 
-// Shelf config
 let shelfStyle = 'modern';
 const NUM_SHELVES = 4;
 let shelves = [];
 
-// Objects
 let objects = [];
 let grabbedObj = null;
-let grabHand = null;
+let grabHandId = null;       // Lab hand id that is holding grabbedObj
 const GRAVITY = 0.35;
 const FRICTION = 0.92;
 const BOUNCE = 0.35;
 const FLOOR_Y_OFFSET = 40;
+const GRAB_REACH = 80;
 
-// Hand velocity tracking for throwing
-let prevHandPos = null;
-let handVel = { x: 0, y: 0 };
+let lastClinkAt = 0;
+let shownStatus = '';
 
-// Audio
-let audioCtx;
-function getAudio() {
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  return audioCtx;
-}
-
-function playThud() {
-  const ctx = getAudio();
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(80, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(40, ctx.currentTime + 0.12);
-  gain.gain.setValueAtTime(0.15, ctx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
-  osc.connect(gain).connect(ctx.destination);
-  osc.start(); osc.stop(ctx.currentTime + 0.15);
-}
+function playThud() { Lab.sound.tone(80, 0.15, 'sine', 0.15, 40); }
 
 function playClink() {
-  const ctx = getAudio();
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = 'triangle';
-  osc.frequency.setValueAtTime(1200 + Math.random() * 600, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(800, ctx.currentTime + 0.08);
-  gain.gain.setValueAtTime(0.06, ctx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.1);
-  osc.connect(gain).connect(ctx.destination);
-  osc.start(); osc.stop(ctx.currentTime + 0.1);
+  const now = performance.now();
+  if (now - lastClinkAt < 60) return;   // a pile settling would otherwise ring every frame
+  lastClinkAt = now;
+  Lab.sound.tone(1200 + Math.random() * 600, 0.1, 'triangle', 0.06, 800);
 }
 
-function playWhoosh() {
-  const ctx = getAudio();
-  const buf = ctx.createBufferSource();
-  const buffer = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) {
-    data[i] = (Math.random() * 2 - 1) * 0.08 * (1 - i / data.length);
-  }
-  buf.buffer = buffer;
-  const filt = ctx.createBiquadFilter();
-  filt.type = 'bandpass'; filt.frequency.value = 1500; filt.Q.value = 1;
-  buf.connect(filt).connect(ctx.destination);
-  buf.start();
-}
+function playWhoosh() { Lab.sound.noise(0.2, 0.08, 1500, 1); }
 
 // ===== SHELF STYLES =====
 const STYLES = {
@@ -160,6 +128,8 @@ function spawnObjects() {
     obj.y = shelf.y - obj.h;
     objects.push(obj);
   }
+  grabbedObj = null;
+  grabHandId = null;
   updateStatus();
 }
 
@@ -235,7 +205,7 @@ function drawObject(obj) {
       noStroke();
       fill(240, 235, 225);
       rect(-obj.w / 2 + 4, -obj.h / 2 + 4, obj.w - 8, obj.h - 8);
-      // "Photo" — simple abstract shapes
+      // The photo: simple abstract shapes
       fill(120, 180, 220);
       rect(-obj.w / 2 + 6, -obj.h / 2 + 6, obj.w - 12, obj.h - 16);
       fill(80, 140, 80);
@@ -259,7 +229,7 @@ function drawObject(obj) {
         line(cos(ang) * (r - 3), sin(ang) * (r - 3), cos(ang) * (r - 6), sin(ang) * (r - 6));
       }
       // Hands (animated)
-      let sec = (frameCount * 0.02) % TWO_PI;
+      let sec = (millis() * 0.0012) % TWO_PI;
       let min = sec / 12;
       stroke(30);
       strokeWeight(2);
@@ -339,17 +309,20 @@ function drawShelves() {
       rect(shelf.x + shelf.w - bracketInset - 3, shelf.y, 3, 12);
     }
 
-    // Neon glow
+    // Neon glow: wide faint strokes under a thin bright one
     if (s.edgeGlow) {
-      push();
-      drawingContext.shadowColor = `rgba(${s.edgeGlow[0]},${s.edgeGlow[1]},${s.edgeGlow[2]},0.6)`;
-      drawingContext.shadowBlur = 12;
-      stroke(s.edgeGlow[0], s.edgeGlow[1], s.edgeGlow[2], 200);
-      strokeWeight(1.5);
+      const [gr, gg, gb] = s.edgeGlow;
       noFill();
+      stroke(gr, gg, gb, 22);
+      strokeWeight(14);
       line(shelf.x, shelf.y - 1, shelf.x + shelf.w, shelf.y - 1);
-      drawingContext.shadowBlur = 0;
-      pop();
+      stroke(gr, gg, gb, 55);
+      strokeWeight(6);
+      line(shelf.x, shelf.y - 1, shelf.x + shelf.w, shelf.y - 1);
+      stroke(gr, gg, gb, 200);
+      strokeWeight(1.5);
+      line(shelf.x, shelf.y - 1, shelf.x + shelf.w, shelf.y - 1);
+      noStroke();
     }
   }
 }
@@ -447,100 +420,80 @@ function resolveCollision(a, b) {
 
 // ===== HAND INTERACTION =====
 function handleHands() {
-  if (handLandmarks.length === 0) {
-    if (grabbedObj) releaseObject();
-    return;
+  const handsNow = Lab.hands;
+
+  if (grabbedObj) {
+    const holder = handsNow.find(h => h.id === grabHandId);
+    if (!holder || !holder.pinch) releaseObject(holder);
+    else {
+      grabbedObj.x = holder.pinchPoint.x - grabbedObj.w / 2;
+      grabbedObj.y = holder.pinchPoint.y - grabbedObj.h / 2;
+    }
   }
 
-  for (let hand of handLandmarks) {
-    let thumb = hand[4];
-    let index = hand[8];
-    let tx = thumb.x * W, ty = thumb.y * H;
-    let ix = index.x * W, iy = index.y * H;
-    let pinchDist = dist(tx, ty, ix, iy);
-    let pinchX = (tx + ix) / 2;
-    let pinchY = (ty + iy) / 2;
+  if (grabbedObj) return;
 
-    // Track hand velocity
-    if (prevHandPos) {
-      handVel.x = pinchX - prevHandPos.x;
-      handVel.y = pinchY - prevHandPos.y;
+  for (const hand of handsNow) {
+    if (!hand.pinch) continue;
+    const p = hand.pinchPoint;
+    let closest = null;
+    let closestDist = GRAB_REACH;
+    for (const obj of objects) {
+      const d = dist(p.x, p.y, obj.x + obj.w / 2, obj.y + obj.h / 2);
+      if (d < closestDist) { closest = obj; closestDist = d; }
     }
-    prevHandPos = { x: pinchX, y: pinchY };
-
-    let isPinching = pinchDist < 45;
-
-    if (isPinching) {
-      if (!grabbedObj) {
-        // Try to grab nearest object
-        let closest = null;
-        let closestDist = 80;
-        for (let obj of objects) {
-          let cx = obj.x + obj.w / 2;
-          let cy = obj.y + obj.h / 2;
-          let d = dist(pinchX, pinchY, cx, cy);
-          if (d < closestDist) { closest = obj; closestDist = d; }
-        }
-        if (closest) {
-          grabbedObj = closest;
-          grabHand = hand;
-          grabbedObj.vx = 0;
-          grabbedObj.vy = 0;
-          updateStatus('Holding: ' + grabbedObj.type);
-        }
-      }
-      if (grabbedObj) {
-        // Move object to hand
-        grabbedObj.x = pinchX - grabbedObj.w / 2;
-        grabbedObj.y = pinchY - grabbedObj.h / 2;
-      }
-    } else {
-      if (grabbedObj && grabHand === hand) {
-        releaseObject();
-      }
+    if (closest) {
+      grabbedObj = closest;
+      grabHandId = hand.id;
+      grabbedObj.vx = 0;
+      grabbedObj.vy = 0;
+      grabbedObj.x = p.x - grabbedObj.w / 2;
+      grabbedObj.y = p.y - grabbedObj.h / 2;
+      updateStatus();
+      break;
     }
   }
 }
 
-function releaseObject() {
+/** Let go. The hand's speed (pixels a second from the engine) becomes the throw, in pixels a frame. */
+function releaseObject(hand) {
   if (!grabbedObj) return;
-  let speed = Math.sqrt(handVel.x * handVel.x + handVel.y * handVel.y);
-  grabbedObj.vx = handVel.x * 0.8;
-  grabbedObj.vy = handVel.y * 0.8;
-  if (speed > 8) playWhoosh();
-  updateStatus('Pinch to grab objects');
+  const vx = hand ? hand.vel.x / 60 : 0;
+  const vy = hand ? hand.vel.y / 60 : 0;
+  grabbedObj.vx = vx * 0.8;
+  grabbedObj.vy = vy * 0.8;
+  if (Math.hypot(vx, vy) > 8) playWhoosh();
   grabbedObj = null;
-  grabHand = null;
+  grabHandId = null;
+  updateStatus();
 }
 
-function updateStatus(msg) {
-  document.getElementById('shelf-status').textContent = msg || 'Pinch to grab objects';
-  document.getElementById('obj-count').textContent = objects.length + ' objects';
+function updateStatus() {
+  const text = grabbedObj ? 'Holding the ' + grabbedObj.type : objects.length + ' things on the shelves';
+  if (text === shownStatus) return;
+  shownStatus = text;
+  const el = document.getElementById('shelf-status');
+  if (el) el.textContent = text;
 }
 
 // ===== STYLE =====
 function setStyle(name) {
+  if (!STYLES[name]) return;
   shelfStyle = name;
-  document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
-  let btn = document.getElementById('style-' + name);
+  document.querySelectorAll('[id^="style-"]').forEach(b => b.classList.remove('active'));
+  const btn = document.getElementById('style-' + name);
   if (btn) btn.classList.add('active');
 }
 window.setStyle = setStyle;
 
-function toggleFullscreen() {
-  if (!document.fullscreenElement) document.documentElement.requestFullscreen();
-  else document.exitFullscreen();
-}
-window.toggleFullscreen = toggleFullscreen;
-
 // ===== P5.JS =====
 function setup() {
-  const c = createCanvas(windowWidth, windowHeight);
-  c.parent('canvas-container');
+  pixelDensity(1);
+  createCanvas(windowWidth, windowHeight).parent('canvas-container');
+  Lab.start({ maxHands: 2 });
   W = width; H = height;
   buildShelves();
   spawnObjects();
-  initMediaPipe();
 }
 
 function windowResized() {
@@ -551,119 +504,58 @@ function windowResized() {
 }
 
 function draw() {
-  // Background based on style
+  Lab.update(width, height);
+
+  // Wall colour for the chosen style
   const s = STYLES[shelfStyle];
-  let bgGrad = drawingContext.createLinearGradient(0, 0, 0, H);
+  const bgGrad = drawingContext.createLinearGradient(0, 0, 0, H);
   bgGrad.addColorStop(0, s.bgTop);
   bgGrad.addColorStop(1, s.bgBot);
   drawingContext.fillStyle = bgGrad;
   drawingContext.fillRect(0, 0, W, H);
-
-  // Subtle wall texture
-  noStroke();
-  for (let i = 0; i < 20; i++) {
-    fill(255, 255, 255, 1);
-    let rx = (frameCount * 0.1 + i * 137.5) % W;
-    let ry = (i * 97.3) % H;
-    rect(rx, ry, 2, 2);
-  }
 
   // Floor line
   stroke(255, 255, 255, 20);
   strokeWeight(1);
   line(0, H - FLOOR_Y_OFFSET, W, H - FLOOR_Y_OFFSET);
 
-  // Draw shelves
   drawShelves();
-
-  // Physics
   updatePhysics();
-
-  // Hand interaction
   handleHands();
 
-  // Draw objects (sorted by Y for depth)
+  // Higher things first, so lower ones overlap them
   objects.sort((a, b) => a.y - b.y);
-  for (let obj of objects) drawObject(obj);
+  for (const obj of objects) drawObject(obj);
 
-  // Draw hand indicators
+  drawHandMarkers();
+}
+
+/** Thumb and finger dots that close into one dot on a pinch. The mouse only shows the pinch dot. */
+function drawHandMarkers() {
   noStroke();
-  for (let hand of handLandmarks) {
-    let thumb = hand[4];
-    let index = hand[8];
-    let tx = thumb.x * W, ty = thumb.y * H;
-    let ix = index.x * W, iy = index.y * H;
-    let pinchDist = dist(tx, ty, ix, iy);
-    let px = (tx + ix) / 2, py = (ty + iy) / 2;
-
-    // Pinch indicator
-    if (pinchDist < 45) {
+  for (const hand of Lab.hands) {
+    if (hand.pinch) {
+      const p = hand.pinchPoint;
       fill(167, 139, 250, 80);
-      ellipse(px, py, 24, 24);
+      ellipse(p.x, p.y, 24, 24);
       fill(167, 139, 250, 200);
-      ellipse(px, py, 8, 8);
-    } else {
+      ellipse(p.x, p.y, 8, 8);
+    } else if (!hand.mouse) {
+      const t = hand.pts[4], i = hand.pts[8];
       fill(255, 255, 255, 40);
-      ellipse(tx, ty, 10);
-      ellipse(ix, iy, 10);
+      ellipse(t.x, t.y, 10);
+      ellipse(i.x, i.y, 10);
       stroke(255, 255, 255, 20);
       strokeWeight(1);
-      line(tx, ty, ix, iy);
+      line(t.x, t.y, i.x, i.y);
       noStroke();
     }
   }
 }
 
-// ===== MEDIAPIPE =====
-function initMediaPipe() {
-  videoEl = document.createElement('video');
-  videoEl.setAttribute('playsinline', '');
-  videoEl.style.display = 'none';
-  document.body.appendChild(videoEl);
-
-  hands = new Hands({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}` });
-  hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5 });
-  hands.onResults(results => {
-    handLandmarks = results.multiHandLandmarks || [];
-  });
-
-  camera = new Camera(videoEl, {
-    onFrame: async () => { await hands.send({ image: videoEl }); },
-    width: 640, height: 480
-  });
-  camera.start();
+function keyPressed() {
+  if (key === 'r' || key === 'R') resetObjects();
+  else if (key === '1') setStyle('modern');
+  else if (key === '2') setStyle('rustic');
+  else if (key === '3') setStyle('neon');
 }
-
-// Mouse fallback — click to grab/drop nearest object
-let mouseGrabbed = null;
-function mousePressed() {
-  if (mouseGrabbed) { mouseGrabbed = null; return; }
-  let closest = null, closestD = 80;
-  for (let obj of objects) {
-    let d = dist(mouseX, mouseY, obj.x + obj.w / 2, obj.y + obj.h / 2);
-    if (d < closestD) { closest = obj; closestD = d; }
-  }
-  if (closest) { mouseGrabbed = closest; closest.vx = 0; closest.vy = 0; }
-}
-function mouseDragged() {
-  if (mouseGrabbed) {
-    mouseGrabbed.x = mouseX - mouseGrabbed.w / 2;
-    mouseGrabbed.y = mouseY - mouseGrabbed.h / 2;
-  }
-}
-function mouseReleased() {
-  if (mouseGrabbed) {
-    mouseGrabbed.vx = movedX * 0.5;
-    mouseGrabbed.vy = movedY * 0.5;
-    mouseGrabbed = null;
-  }
-}
-
-// Keyboard
-document.addEventListener('keydown', e => {
-  if (e.key === 'r' || e.key === 'R') resetObjects();
-  if (e.key === 'f' || e.key === 'F') toggleFullscreen();
-  if (e.key === '1') setStyle('modern');
-  if (e.key === '2') setStyle('rustic');
-  if (e.key === '3') setStyle('neon');
-});
