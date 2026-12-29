@@ -159,6 +159,8 @@ The hand tracker shares the machine, so module drawing stays cheap:
 
 ## Design rules for pages
 
+The look is stationery: ivory card stock, ink outlines, sticky-note pastels. No framework default colours (Tailwind's indigo, slate, emerald, amber and so on), no stock fonts, no blur, no gradient text, no emoji, no template copy. `node tests/core.test.js` fails if any of those appear in a page, a core file or a module. Colours drawn on the wall are picked for a projector, bright on black, and are listed at the top of each module.
+
 Tokens live at the top of `core/lab-chrome.css`: one ink colour, one paper colour, four sticky-note pastels that mean something (yellow games, pink toys, blue ambience, green tools) and a single cobalt accent reserved for the main action on a page. Display type is Fredoka, text is Familjen Grotesk. Controls use a 2px ink outline with a hard drop shadow.
 
 ## Third-party code

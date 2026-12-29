@@ -96,4 +96,28 @@ assert.strictEqual(plugs.urlFor({ kind: 'shelly1', host: '' }, 'on'), null, 'no 
 assert.strictEqual(plugs.isSetUp({ kind: 'custom', onUrl: 'http://a/on', offUrl: '' }), false, 'a custom plug needs both addresses');
 assert.strictEqual(plugs.isSetUp({ kind: 'tasmota', host: '10.0.0.6' }), true);
 
+// --- house style: none of the stock "AI template" tells in what ships
+const stockHex = ('6366F1 8B5CF6 A855F7 3B82F6 06B6D4 EC4899 030712 09090B 0F172A 1E293B F8FAFC F9FAFB E2E8F0 475569 F59E0B FCD34D 1C1917 10B981 ' +
+  'EF4444 F43F5E F97316 FBBF24 EAB308 22C55E 34D399 4F46E5 818CF8 F1F5F9 64748B 94A3B8 CBD5E1 334155 7C3AED 2563EB A78BFA C084FC F472B6 22D3EE 14B8A6 0EA5E9').split(' ');
+const stockHexRe = new RegExp('#(' + stockHex.join('|') + ')\\b', 'i');
+const stockFontRe = /\b(Inter|Geist|Roboto|Plus Jakarta Sans|Space Grotesk|JetBrains Mono|Space Mono)\b['",;]/;
+const stockCssRe = /backdrop-filter:\s*blur|background-clip:\s*text|blur-3xl|ui-monospace|font-family:\s*monospace|textFont\('monospace'\)/;
+const stockCopyRe = /supercharge|elevate|unlock|seamless|revolutioni[sz]e|next-gen|effortless|unleash|all-in-one|empower|tailored|say goodbye|trusted by|most popular|happy users|Acme|John Doe/i;
+const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}]/u;
+const shipped = fs.readdirSync(rootDir).filter(f => f.endsWith('.html')).map(f => f)
+  .concat(fs.readdirSync(path.join(rootDir, 'core')).map(f => 'core/' + f))
+  .concat(fs.readdirSync(path.join(rootDir, 'modules')).map(f => 'modules/' + f));
+for (const file of shipped) {
+  const src = fs.readFileSync(path.join(rootDir, file), 'utf8');
+  const hex = src.match(stockHexRe);
+  assert(!hex, file + ' uses a stock framework colour ' + (hex && hex[0]));
+  assert(!stockFontRe.test(src), file + ' uses a stock font');
+  assert(!stockCssRe.test(src), file + ' uses blur, gradient text or a monospace fallback');
+  assert(!emojiRe.test(src), file + ' has an emoji');
+  if (file.endsWith('.html') || file === 'core/projects.js') {
+    const word = src.replace(/<script[\s\S]*?<\/script>/g, '').match(stockCopyRe);
+    assert(!word, file + ' has template copy: ' + (word && word[0]));
+  }
+}
+
 console.log('core tests passed');

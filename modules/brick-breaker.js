@@ -38,7 +38,7 @@ const MAX_PARTICLES = 100;
 let fallingPowerUps = [];
 let lastStatus = '';
 
-const ROW_COLORS = ['#ef4444', '#f97316', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899'];
+const ROW_COLORS = ['#ff4a3d', '#ff7a1a', '#ffb000', '#b6f03c', '#19e08c', '#19d3f0', '#ff5fa2'];
 
 // ==========================================
 // SETUP
@@ -305,7 +305,7 @@ function updatePowerUps(step) {
 function renderPowerUps() {
   push();
   for (const pu of fallingPowerUps) {
-    const col = pu.type === 'wide' ? '#3b82f6' : pu.type === 'speed' ? '#f59e0b' : '#10b981';
+    const col = pu.type === 'wide' ? '#2b6cff' : pu.type === 'speed' ? '#ffb000' : '#19e08c';
     fill(col);
     stroke(255);
     strokeWeight(1.5);

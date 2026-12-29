@@ -10,9 +10,9 @@
  */
 
 const PAD_COLORS = [
-  '#ef4444', '#f97316', '#fbbf24',
-  '#10b981', '#06b6d4', '#3b82f6',
-  '#8b5cf6', '#ec4899', '#f43f5e'
+  '#ff4a3d', '#ff7a1a', '#ffc933',
+  '#b6f03c', '#19e08c', '#19d3f0',
+  '#2b6cff', '#ff5fa2', '#ff3d6e'
 ];
 const TIPS = [4, 8, 12, 16, 20];
 const HIT_COOLDOWN = 0.1;         // seconds a fingertip waits before it can hit again

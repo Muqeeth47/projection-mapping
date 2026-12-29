@@ -11,7 +11,7 @@
 
 const MAX_OBJECTS = 60;
 const GRAVITY = 0.35;
-const COLOURS = ['#00f0ff', '#a855f7', '#f59e0b', '#10b981', '#ff0077', '#3b82f6'];
+const COLOURS = ['#00f0ff', '#19c8b9', '#ffb000', '#19e08c', '#ff0077', '#2b6cff'];
 const BONES = [
   [0, 1], [1, 2], [2, 3], [3, 4],
   [0, 5], [5, 6], [6, 7], [7, 8],

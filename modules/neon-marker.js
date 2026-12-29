@@ -12,7 +12,7 @@
  * Keys: 1 to 5 pick a colour, E toggles the eraser, C clears the wall.
  */
 
-const NEON_COLORS = ['#00f0ff', '#ff0077', '#10b981', '#f59e0b', '#ffffff'];
+const NEON_COLORS = ['#00f0ff', '#ff0077', '#19e08c', '#ffb000', '#ffffff'];
 const PEN_REACH = 1.65;      // how far past the fingertip the pen tip sits, in finger-direction lengths
 const MIN_STEP = 4;          // px between stored points
 const DEADZONE = 1.2;        // px of tremor ignored before the tip moves

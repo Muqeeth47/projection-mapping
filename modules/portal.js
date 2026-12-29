@@ -13,9 +13,9 @@ const MAX_PORTALS = 3;
 const FULL_RADIUS = 120;
 
 const THEMES = {
-  blue: { inner: '#1e1b4b', ring: '#4f46e5', glow: '#818cf8', particle: '#c7d2fe' },
-  orange: { inner: '#431407', ring: '#f97316', glow: '#fb923c', particle: '#fed7aa' },
-  green: { inner: '#022c22', ring: '#10b981', glow: '#34d399', particle: '#a7f3d0' }
+  blue: { inner: '#06123d', ring: '#2b6cff', glow: '#7da6ff', particle: '#cfe0ff' },
+  orange: { inner: '#3a1203', ring: '#ff7a1a', glow: '#ffa257', particle: '#ffd9b8' },
+  green: { inner: '#022a1c', ring: '#19e08c', glow: '#7af0bd', particle: '#b8f7dc' }
 };
 let currentTheme = 'blue';
 
@@ -301,7 +301,7 @@ function renderInnerScene(portal) {
     noStroke();
     rect(-r, -r, r * 2, r * 2);
 
-    textFont('monospace');
+    textFont('Fredoka');
     textSize(12);
     textAlign(CENTER, CENTER);
     for (let col = 0; col < 8; col++) {

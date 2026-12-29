@@ -24,7 +24,7 @@ Every module uses it. `lab-math.js` (homography, geometry, pixel helpers), `lab-
 
 ---
 
-## 🏓 1. Module: Ping Pong (AR Hand Keep-Up)
+## 1. Module: Ping Pong (AR Hand Keep-Up)
 **Route / File:** [`ping-pong.html`](../ping-pong.html) • [`modules/ping-pong.js`](../modules/ping-pong.js)
 
 - **Play:** keep the ball in the air. Any of the 21 points of a hand bats it; both palms close together is a smash. The mouse is one round bat.
@@ -34,7 +34,7 @@ Every module uses it. `lab-math.js` (homography, geometry, pixel helpers), `lab-
 
 ---
 
-## 🖊️ 2. Module: Smart Wall Neon Marker & Giant Pen Tracker
+## 2. Module: Smart Wall Neon Marker & Giant Pen Tracker
 **Route / File:** [`neon-marker.html`](../neon-marker.html) • [`modules/neon-marker.js`](../modules/neon-marker.js)
 
 - **Draw:** point one finger and the fingertip draws. Holding a pen (other fingers out), the tip is projected 1.65 finger-lengths past the index finger and draws while pinched. With the mouse, hold and drag. Two hands can draw at once.
@@ -44,7 +44,7 @@ Every module uses it. `lab-math.js` (homography, geometry, pixel helpers), `lab-
 
 ---
 
-## 👤 3. Module: Shadow Play (Hand Shadow Physics)
+## 3. Module: Shadow Play (Hand Shadow Physics)
 **Route / File:** [`shadow-play.html`](../shadow-play.html) • [`modules/shadow-play.js`](../modules/shadow-play.js)
 
 - **Hand as a solid:** the convex hull of each hand (`hand.hull`) pushes boxes and balls away from the palm and passes on the hand's speed.
@@ -53,7 +53,7 @@ Every module uses it. `lab-math.js` (homography, geometry, pixel helpers), `lab-
 
 ---
 
-## 🌀 4. Module: Portal (Pinch-to-Open Portals)
+## 4. Module: Portal (Pinch-to-Open Portals)
 **Route / File:** [`portal.html`](../portal.html) • [`modules/portal.js`](../modules/portal.js)
 
 - **Pinch** on empty wall opens a portal at the pinch point (three at most; the oldest goes). Pinch a portal to close it. A palm near a portal ripples it.
@@ -62,7 +62,7 @@ Every module uses it. `lab-math.js` (homography, geometry, pixel helpers), `lab-
 
 ---
 
-## 🧱 5. Module: Brick Breaker (Hand-Controlled Paddle)
+## 5. Module: Brick Breaker (Hand-Controlled Paddle)
 **Route / File:** [`brick-breaker.html`](../brick-breaker.html) • [`modules/brick-breaker.js`](../modules/brick-breaker.js)
 
 - **Paddle:** follows the palm sideways, and vertically in the lower half. With the mouse it follows the cursor on the bottom line.
@@ -71,7 +71,7 @@ Every module uses it. `lab-math.js` (homography, geometry, pixel helpers), `lab-
 
 ---
 
-## 💡 6. Module: Light Switch (Flick the Light)
+## 6. Module: Light Switch (Flick the Light)
 **Route / File:** [`light-switch.html`](../light-switch.html) • [`modules/light-switch.js`](../modules/light-switch.js)
 
 - **Flick** a fingertip fast up or down across the projected switch, or pinch it, and the room's lights go on or off (500 ms cooldown per hand). Space or S also toggles.
@@ -79,7 +79,7 @@ Every module uses it. `lab-math.js` (homography, geometry, pixel helpers), `lab-
 
 ---
 
-## 🥁 7. Module: Hand Drums (Virtual Beat Pad)
+## 7. Module: Hand Drums (Virtual Beat Pad)
 **Route / File:** [`hand-drums.html`](../hand-drums.html) • [`modules/hand-drums.js`](../modules/hand-drums.js)
 
 - **Ten fingertips:** each fingertip (`pts[4, 8, 12, 16, 20]` of two hands) plays a pad when it crosses into it, with a 0.1 s cooldown per fingertip. Click a pad with the mouse, or press 1 to 9.
@@ -87,7 +87,7 @@ Every module uses it. `lab-math.js` (homography, geometry, pixel helpers), `lab-
 
 ---
 
-## 🪟 8. Module: Virtual Window (Scenic Views with Curtains)
+## 8. Module: Virtual Window (Scenic Views with Curtains)
 **Route / File:** [`virtual-window.html`](../virtual-window.html) • [`modules/virtual-window.js`](../modules/virtual-window.js)
 
 A framed window in a dark wall, with curtains, looking out on one of four views.
@@ -103,7 +103,7 @@ A framed window in a dark wall, with curtains, looking out on one of four views.
 
 ---
 
-## 🌦️ 9. Module: Wall Weather (Immersive Weather Projection)
+## 9. Module: Wall Weather (Immersive Weather Projection)
 **Route / File:** [`wall-weather.html`](../wall-weather.html) • [`modules/wall-weather.js`](../modules/wall-weather.js)
 
 Five kinds of weather for the wall, each one touchable. Runs on the shared engine, so it works with the camera picker, the phone camera and projector mode.
@@ -121,7 +121,7 @@ Five kinds of weather for the wall, each one touchable. Runs on the shared engin
 
 ---
 
-## 🔥 10. Module: Fireplace (Cozy Projected Fireplace)
+## 10. Module: Fireplace (Cozy Projected Fireplace)
 **Route / File:** [`fireplace.html`](../fireplace.html) • [`modules/fireplace.js`](../modules/fireplace.js)
 
 A brick fireplace with a fire you tend by hand. Runs on the shared engine, so it works with the camera picker, the phone camera and projector mode.
@@ -137,7 +137,7 @@ A brick fireplace with a fire you tend by hand. Runs on the shared engine, so it
 
 ---
 
-## 📚 11. Module: Projected Shelf (Interactive Physics Shelf)
+## 11. Module: Projected Shelf (Interactive Physics Shelf)
 **Route / File:** [`projected-shelf.html`](../projected-shelf.html) • [`modules/projected-shelf.js`](../modules/projected-shelf.js)
 
 - **Pinch** within 80 px of a thing picks up the nearest; moving carries it; letting go drops or throws it with the hand's velocity. Only the hand that grabbed a thing moves it.
@@ -145,7 +145,7 @@ A brick fireplace with a fire you tend by hand. Runs on the shared engine, so it
 
 ---
 
-## 🎨 12. Module: Wall Graffiti (Spray Paint Your Wall)
+## 12. Module: Wall Graffiti (Spray Paint Your Wall)
 **Route / File:** [`wall-graffiti.html`](../wall-graffiti.html) • [`modules/wall-graffiti.js`](../modules/wall-graffiti.js)
 
 - **Spray:** a closed hand (`hand.extended === 0`) sprays at the index fingertip; an open hand only aims. Shake the can side to side to rattle it. With the mouse, hold the button.
@@ -154,7 +154,7 @@ A brick fireplace with a fire you tend by hand. Runs on the shared engine, so it
 
 ---
 
-## 🧗 13. Module: Climbing Wall (Virtual Rock Climbing)
+## 13. Module: Climbing Wall (Virtual Rock Climbing)
 **Route / File:** [`climbing-wall.html`](../climbing-wall.html) • [`modules/climbing-wall.js`](../modules/climbing-wall.js)
 
 - **Climb:** any hand point touching one of the next three holds grabs it. Routes are generated fresh; difficulty 1 to 3, N for a new route, T for the timer.
@@ -162,7 +162,7 @@ A brick fireplace with a fire you tend by hand. Runs on the shared engine, so it
 
 ---
 
-## 🌊 14. Module: Reactive Wallpaper (Living Hand-Reactive Patterns)
+## 14. Module: Reactive Wallpaper (Living Hand-Reactive Patterns)
 **Route / File:** [`reactive-wallpaper.html`](../reactive-wallpaper.html) • [`modules/reactive-wallpaper.js`](../modules/reactive-wallpaper.js)
 
 - **Four patterns** (waves, geometric, organic, galaxy; 1 to 4). Each hand bends the pattern around its palm: an open hand pushes one way, a closed hand or pinch the other, and faster moves dent more.

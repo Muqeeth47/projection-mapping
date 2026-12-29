@@ -517,7 +517,7 @@
     if (!perf.el) {
       perf.el = document.createElement('div');
       perf.el.id = 'lab-perf';
-      perf.el.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:60;padding:6px 10px;border-radius:8px;background:rgba(0,0,0,0.72);color:#fff;font:600 12px/1.3 ui-monospace,Consolas,monospace;pointer-events:none;white-space:pre';
+      perf.el.style.cssText = 'position:fixed;left:10px;bottom:64px;z-index:60;padding:6px 10px;border-radius:8px;background:rgba(0,0,0,0.72);color:#fff;font:600 13px/1.35 "Familjen Grotesk",sans-serif;font-variant-numeric:tabular-nums;pointer-events:none;white-space:pre';
       document.body.appendChild(perf.el);
     }
     perf.el.hidden = false;
