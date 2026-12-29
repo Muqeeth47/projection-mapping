@@ -16,7 +16,7 @@ Twenty-four modules plus a projector setup tool, all client-side. Hand tracking 
 
 ## Shared engine (`core/lab-core.js`)
 
-Used by modules 15 to 24 and the setup page. Camera picker, wireless phone camera, mirror or projector mapping, gestures, mouse fallback, sound, and the toolbar extras. Details in ARCHITECTURE.md. Modules 1 to 14 predate it and carry their own MediaPipe setup (mirror mode only).
+Used by modules 15 to 24, Koi Pond and Fireplace (module 10), and the setup page. Camera picker, wireless phone camera, mirror or projector mapping, gestures, mouse fallback, sound, and the toolbar extras. Details in ARCHITECTURE.md. The other modules numbered 1 to 14 predate it and carry their own MediaPipe setup (mirror mode only).
 
 ### CDN stack
 - `p5.js 1.9.4`, `@mediapipe/hands`, `Lucide` icons, Google Fonts (Fredoka, Familjen Grotesk)
@@ -205,15 +205,16 @@ Project weather onto your wall. 5 atmospheric modes with full particle systems a
 ## 🔥 10. Module: Fireplace (Cozy Projected Fireplace)
 **Route / File:** [`fireplace.html`](../fireplace.html) • [`modules/fireplace.js`](../modules/fireplace.js)
 
-A brick fireplace with realistic fire you can control with your hands.
+A brick fireplace with a fire you tend by hand. Runs on the shared engine, so it works with the camera picker, the phone camera and projector mode.
 
 ### How It Works:
-- **Fire Particles:** Up to 600 particles following a yellow→orange→red lifecycle.
-- **Logs & Embers:** 2-5 logs with ember particles rising, smoke particles drifting.
-- **Ambient Glow:** Wall glow with noise-driven flicker simulating real firelight.
-- **Hand Controls:** Hand height → flame intensity. Pinch → add log. Wave → blow flames.
-- **Flame Levels:** Low, Medium, High intensity via toolbar.
-- **Audio:** Crackling (filtered noise bursts), pop sounds, log thud on add.
+- **Flames:** tongues (bezier flame shapes swaying on smooth noise, two per burning log and a tall one in the middle) drawn additively in three nested layers, plus a pool of soft flame sprites that break off them.
+- **Painted once:** brickwork, mantle, hearth and andirons go into one offscreen canvas at full firelight. Each frame stamps it and lays a black wash over it, thinner when the fire is high, so the room brightens with the fire. Each log is two sprites: charred bark, and glowing cracks added as it catches.
+- **Pools:** 84 flame particles, 24 embers, 12 smoke puffs. No per-frame allocation, no `shadowBlur`; glows are pre-rendered radial sprites.
+- **Logs:** five slots on the pile. A new log falls in, lands, and takes about three seconds to catch. A sixth log burns the oldest away.
+- **Hand Controls:** a real hand's height sets the fire (the mouse does not, so it can reach the buttons). Pinch adds a log. A fast sideways wave leans the flames, flares the fire and throws sparks.
+- **Flame Levels:** Low, Medium, High from the toolbar or keys 1, 2, 3; L adds a log.
+- **Audio (`Lab.sound`):** a steady roar that follows the fire's height, a draught hiss when fanned, crackles that each launch a visible spark, pops that throw a burst, and a thud when a log lands.
 
 ---
 
