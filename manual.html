@@ -54,6 +54,8 @@
 
     .plain { margin-top: 56px; }
     .plain h2 { margin-bottom: 12px; }
+    .plain ol { padding-left: 1.4em; margin-top: 10px; }
+    .plain ol li { margin-bottom: 6px; }
     table { width: 100%; border-collapse: collapse; }
     th, td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 2px solid var(--line); vertical-align: top; }
     th { font-weight: 700; }
@@ -118,6 +120,17 @@
       <p class="tip"><b>Got a lamp, a shelf or a picture on that wall?</b> Open <a href="wall-mapper.html">Wall Mapper</a> and trace around them with the mouse. Balls then bounce off them, eyes sit on them and the cat naps on them.</p>
       <p class="tip"><b>If you move the camera or the projector,</b> flash the dots again. That’s the only time you need to.</p>
       <p class="tip"><b>Dots not found?</b> Dim the lights, or press <b>Mark the four corners</b> and click them yourself.</p>
+    </section>
+
+    <section class="plain" id="plug">
+      <h2>Switch a real lamp from the wall</h2>
+      <p>You need a smart plug that answers on your home network: a Shelly, anything running Tasmota, or a home hub with a web address for on and off.</p>
+      <ol>
+        <li>Start the lab on your laptop with <kbd>python -m http.server 8123</kbd> and open <b>http://localhost:8123</b>. Plugs do not work from the https site, because browsers block it.</li>
+        <li>Open Wall Mapper and trace around the lamp.</li>
+        <li>Click the outline, press <b>Smart plug</b>, pick the plug type and type its address, such as 192.168.1.40.</li>
+        <li>Press <b>Turn on now</b>. If the lamp lights, switch to Play and touch the lamp on the wall.</li>
+      </ol>
     </section>
 
     <section class="plain">

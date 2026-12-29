@@ -45,6 +45,7 @@ let splashCursor = 0;
 
 let gust = 0, windDir = 1;     // a fast sideways hand raises a gust that dies away
 const swipes = new Map();      // hand id -> distance travelled in the current vertical swipe
+let lastSwipeDir = 0;
 let lastSwipeAt = 0, lastTickAt = 0, lastSweepAt = 0, lastChimeAt = 0;
 
 // thunder
@@ -352,8 +353,10 @@ function readHands(dt) {
     if (Math.abs(vy) > height * 0.5 && Math.abs(vy) > Math.abs(hand.vel.x) * 1.8) {
       const run = (swipes.get(hand.id) || 0) + vy * dt;
       swipes.set(hand.id, run);
-      if (Math.abs(run) > height * 0.2 && now - lastSwipeAt > 800) {
+      // Bringing the hand back after a swipe is not a second swipe: the opposite way waits longer.
+      if (Math.abs(run) > height * 0.2 && now - lastSwipeAt > (Math.sign(run) === lastSwipeDir ? 800 : 1800)) {
         lastSwipeAt = now;
+        lastSwipeDir = Math.sign(run);
         swipes.set(hand.id, 0);
         stepWeather(run < 0 ? 1 : -1);                      // up = next, down = previous
       }

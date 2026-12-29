@@ -222,6 +222,16 @@ Outlines drawn around real objects on the wall, stored in `localStorage` (`lab.z
 - **Edit:** trace around an object with the mouse (simplified with Ramer-Douglas-Peucker); a straight drag becomes a box. Click an outline to change its effect (glow, rainbow, sparkle, pulse) or delete it.
 - **Play:** a hand entering an outline lights it and plays its note from a pentatonic scale, so the wall's objects form an instrument.
 - **Any movement triggers (optional):** frame differencing inside each outline's patch of the camera image. A lit outline is skipped until it fades, because its own glow would retrigger it on a projector.
+- **Smart plug (optional):** select an outline, press Smart plug, and give it a plug on your network. Touching the outline then switches the real thing: outline the lamp, touch the lamp, the lamp turns on. A touch either flips the plug or turns it on for a set number of seconds after the last touch. See `core/lab-plugs.js` below.
+
+## Smart plugs (`core/lab-plugs.js`)
+
+Builds the web address for a plug and calls it. Knows Shelly first generation (`/relay/0?turn=on`), Shelly Plus and Pro (`/rpc/Switch.Set?id=0&on=true`), Tasmota (`/cm?cmnd=Power%20On`), and "other", where you paste one address for on and one for off (a home hub's webhook, an ESP32, anything). The plug is saved on its outline in `lab.zones`.
+
+- **Needs http://localhost.** A browser will not let an https page call a plain http address on your network, so plugs do not work from the deployed site. Run `python -m http.server 8123` and open the lab from there. The panel says so when it applies.
+- **"Sent", not "confirmed".** The plug's answer cannot be read across origins. A plug that is off at the wall shows as "No answer".
+- Calls are at most one every 0.7 s per plug, so a hand resting on an outline's edge cannot chatter a relay.
+- Tested against a stand-in server that logs the calls, not against a physical plug.
 
 ## 21. Module: Wall Breaker
 **Route / File:** [`wall-breaker.html`](../wall-breaker.html) • [`modules/wall-breaker.js`](../modules/wall-breaker.js)

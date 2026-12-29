@@ -17,12 +17,14 @@ core/
   lab-core.js         the engine: camera, tracking, mapping, gestures, mouse fallback, controls
   lab-fx.js           drawing helpers: offscreen layers, sprites, seeded random, particle pools
   lab-zones.js        outlines around real wall objects, shared between modules
+  lab-plugs.js        switches a real smart plug (Shelly, Tasmota, or your own address) from an outline
   lab-chrome.css      design tokens + the light toolbar, camera panel and hint bar
   projects.js         the project registry the hub renders from
 modules/
   <name>.js           one script per module, named after its page
 tests/
-  core.test.js        node tests for the maths, the vision helpers and the site's wiring
+  core.test.js        node tests for the maths, the vision helpers, plug addresses and the site's wiring
+  hand-sim.js         browser tool: feeds made-up camera hands into the engine, to test without a camera
 docs/
   ARCHITECTURE.md     this file
   context.md          what every module does and how
@@ -131,6 +133,20 @@ A page loads the core as four plain scripts, in this order: `lab-math.js`, `lab-
 ## Frame rate and detail
 
 Press `P` on any module page for a small meter: frames drawn per second, hand reads per second, and the detail level. The core measures the gap between `Lab.update()` calls. If the rate stays under 50 for a second and a half, `Lab.perf.quality` drops a step (down to 0.4); after six smooth seconds it climbs back. Modules use it through `Lab.fx.scaled(n)` for particle counts and by skipping optional layers. Gaps over 250 ms are ignored, so a background tab does not lower the detail.
+
+## Testing without a camera
+
+The mouse is one hand that can only open and pinch. `tests/hand-sim.js` goes further: it hands the engine 21 landmarks per hand, in camera coordinates, exactly where MediaPipe would, so mapping, smoothing, hand matching, pinch, fist and speed all run for real. It can show two hands, any of four hand shapes, a slow tracker (`HandSim.rate = 25`) and shaky landmarks (`HandSim.jitter = 3`), and it owns the clock so a frame is always 1/60 s.
+
+```js
+const s = document.createElement('script'); s.src = 'tests/hand-sim.js'; document.head.appendChild(s);
+HandSim.start();
+HandSim.workout();     // one hand, two hands, fist, pinch, swipes, nobody: returns what the engine saw
+HandSim.run(60, i => [{ x: 0.3 + i * 0.005, y: 0.5, pose: 'fist' }]);
+HandSim.stop();
+```
+
+It checks logic and thresholds. It cannot tell you how well MediaPipe sees your hands in your room's light.
 
 ## Drawing budget
 

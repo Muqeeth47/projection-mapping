@@ -10,7 +10,7 @@ window.LAB_GROUPS = {
 };
 window.LAB_PROJECTS = [
   // built on the outline tool, after @buildwbrendan's wall projects
-  { href: 'wall-mapper.html', name: 'Wall Mapper', group: 'tool', icon: 'scan-line', isNew: true, line: 'Outline your real lamp, shelf and frames. Touch them and they light up and sing.', how: 'Trace with the mouse' },
+  { href: 'wall-mapper.html', name: 'Wall Mapper', group: 'tool', icon: 'scan-line', isNew: true, line: 'Outline your real lamp, shelf and frames. Touch them and they light up, sing, or switch a real smart plug.', how: 'Trace with the mouse' },
   { href: 'wall-breaker.html', name: 'Wall Breaker', group: 'game', icon: 'gamepad-2', isNew: true, line: 'Brick breaker where the ball bounces off the real things on your wall.', how: 'Slide, pinch to launch' },
   { href: 'wall-eyes.html', name: 'Wall Eyes', group: 'ambient', icon: 'eye', isNew: true, line: 'Your furniture grows eyes that follow you, blink and doze off.', how: 'Wave, poke' },
   { href: 'xray-lens.html', name: 'X-ray Lens', group: 'toy', icon: 'search', isNew: true, line: 'Your hand is a lens that shows the pipes, wires and mice inside the wall.', how: 'Open hand' },

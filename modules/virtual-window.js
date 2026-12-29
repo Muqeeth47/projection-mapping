@@ -46,6 +46,7 @@ const drips = Array.from({ length: 12 }, () => ({ x: 0, y: 0, v: 0, wait: 0 }));
 const gulls = Array.from({ length: 3 }, () => ({ alive: false, x: 0, y: 0, vx: 0, vy: 0, phase: 0 }));
 const shots = Lab.fx.pool(5, () => ({ x: 0, y: 0, vx: 0, vy: 0 }));
 const swipes = new Map();
+let lastSwipeDir = 0;
 let lastSwipeAt = 0, lastSqueak = 0, gullIn = 2, shotIn = 5, waveT = 0;
 let rainHiss, lowHiss, surfHiss, windHiss, clothHiss;
 
@@ -611,8 +612,10 @@ function readHands(dt) {
     if (Math.abs(vx) > width * 0.55 && Math.abs(vx) > Math.abs(hand.vel.y) * 1.8 && !hand.pinch) {
       const run = (swipes.get(hand.id) || 0) + vx * dt;
       swipes.set(hand.id, run);
-      if (Math.abs(run) > width * 0.22 && now - lastSwipeAt > 900) {
+      // Bringing the hand back after a swipe is not a second swipe: the opposite way waits longer.
+      if (Math.abs(run) > width * 0.22 && now - lastSwipeAt > (Math.sign(run) === lastSwipeDir ? 900 : 1800)) {
         lastSwipeAt = now;
+        lastSwipeDir = Math.sign(run);
         swipes.set(hand.id, 0);
         stepScene(run < 0 ? 1 : -1);
       }

@@ -13,6 +13,9 @@
  * movement the camera sees inside it, which also catches a ball, a book or a cat.
  *
  * The outlines are saved by core/lab-zones.js and reused by Wall Breaker, Wall Eyes and Laser Cat.
+ *
+ * Smart plugs: an outline can also carry a real plug (core/lab-plugs.js). Outline your lamp,
+ * give the outline the plug's address, and touching the lamp on the wall switches the lamp.
  */
 
 const EFFECTS = ['glow', 'rainbow', 'sparkle', 'pulse'];
@@ -27,6 +30,7 @@ let heat = new Map();        // zone.id -> 0..1 how lit it is
 let inside = new Map();      // zone.id -> was a hand inside last frame
 let sparks = [];
 let lastMotionAt = 0;
+let plugNote = null;       // the last thing a plug reported, shown briefly in play mode
 
 function setup() {
   const c = createCanvas(windowWidth, windowHeight);
@@ -98,6 +102,7 @@ function simplify(pts, tolerance) {
 // ------------------------------------------------------------------ triggering
 function fire(zone, x, y) {
   heat.set(zone.id, 1);
+  if (zone.plug) Lab.plugs.trigger(zone.plug, r => { plugNote = { text: r.ok ? 'Plug: sent' : 'Plug: ' + r.reason, until: millis() + 2500, ok: r.ok }; });
   const f = zoneFreq(zone);
   Lab.sound.tone(f, 0.6, 'triangle', 0.1);
   Lab.sound.tone(f * 2, 0.3, 'sine', 0.04);
@@ -168,7 +173,7 @@ function drawZone(zone, dt) {
     textFont('Fredoka');
     textSize(18);
     textAlign(CENTER, CENTER);
-    text((Lab.zones.list.indexOf(zone) + 1) + '  ' + zone.effect, b.cx, b.cy);
+    text((Lab.zones.list.indexOf(zone) + 1) + '  ' + zone.effect + (zone.plug && Lab.plugs.isSetUp(zone.plug) ? '  + plug' : ''), b.cx, b.cy);
   }
 }
 
@@ -205,6 +210,13 @@ function draw() {
     line(mouseX - 16, mouseY, mouseX + 16, mouseY);
     line(mouseX, mouseY - 16, mouseX, mouseY + 16);
   } else Lab.drawHands(drawingContext);
+
+  if (plugNote && millis() < plugNote.until) {
+    noStroke();
+    fill(plugNote.ok ? color(127, 227, 160) : color(255, 120, 120));
+    textFont('Fredoka'); textSize(20); textAlign(CENTER, TOP);
+    text(plugNote.text, width / 2, height * 0.16);
+  }
 }
 
 // ------------------------------------------------------------------ controls
@@ -230,6 +242,83 @@ function deleteSelected() {
   refreshUi();
 }
 
+// ------------------------------------------------------------------ smart plug panel
+function togglePlugPanel(force) {
+  const panel = document.getElementById('plug-panel');
+  const show = force !== undefined ? force : panel.hidden;
+  panel.hidden = !show || !selected;
+  if (!panel.hidden) fillPlugPanel();
+}
+
+function fillPlugPanel() {
+  const byId = id => document.getElementById(id);
+  const kind = byId('plug-kind');
+  if (!kind.options.length) {
+    for (const k in Lab.plugs.KINDS) kind.add(new Option(Lab.plugs.KINDS[k].label, k));
+  }
+  const plug = (selected && selected.plug) || { kind: 'shelly1', host: '', onUrl: '', offUrl: '', mode: 'toggle', seconds: 5 };
+  kind.value = plug.kind;
+  byId('plug-host').value = plug.host || '';
+  byId('plug-on').value = plug.onUrl || '';
+  byId('plug-off').value = plug.offUrl || '';
+  byId('plug-seconds').value = plug.seconds || 5;
+  showPlugPanelState(plug);
+  byId('plug-status').textContent = location.protocol === 'https:' ? 'This page is on https, which browsers do not let call a plug on your network. Open the lab from http://localhost.' : '';
+}
+
+function showPlugPanelState(plug) {
+  const byId = id => document.getElementById(id);
+  byId('plug-host-row').hidden = plug.kind === 'custom';
+  byId('plug-custom-row').hidden = plug.kind !== 'custom';
+  byId('plug-seconds-row').hidden = plug.mode !== 'timed';
+  byId('plug-mode-toggle').classList.toggle('active', plug.mode !== 'timed');
+  byId('plug-mode-timed').classList.toggle('active', plug.mode === 'timed');
+}
+
+/** Read the panel back into the selected outline and save it. */
+function plugChanged() {
+  if (!selected) return;
+  const byId = id => document.getElementById(id);
+  const old = selected.plug || {};
+  selected.plug = {
+    kind: byId('plug-kind').value,
+    host: byId('plug-host').value.trim(),
+    onUrl: byId('plug-on').value.trim(),
+    offUrl: byId('plug-off').value.trim(),
+    mode: old.mode === 'timed' ? 'timed' : 'toggle',
+    seconds: Math.max(1, Math.min(600, Number(byId('plug-seconds').value) || 5))
+  };
+  Lab.zones.save();
+  showPlugPanelState(selected.plug);
+  refreshUi();
+}
+
+function setPlugMode(mode) {
+  if (!selected) return;
+  plugChanged();
+  selected.plug.mode = mode;
+  Lab.zones.save();
+  showPlugPanelState(selected.plug);
+}
+
+async function testPlug(action) {
+  if (!selected) return;
+  plugChanged();
+  const status = document.getElementById('plug-status');
+  if (!Lab.plugs.isSetUp(selected.plug)) { status.textContent = 'Fill in the address first.'; return; }
+  status.textContent = 'Sending';
+  const r = await Lab.plugs.send(selected.plug, action);
+  status.textContent = r.ok ? 'Sent "' + action + '". If the plug did not switch, check the address and the plug type.' : r.reason + '.';
+}
+
+function removePlug() {
+  if (!selected) return;
+  delete selected.plug;
+  Lab.zones.save();
+  togglePlugPanel(false);
+  refreshUi();
+}
+
 function toggleCameraTrigger() {
   cameraTrigger = !cameraTrigger;
   refreshUi();
@@ -241,6 +330,10 @@ function refreshUi() {
   byId('mode-play').classList.toggle('active', !editing);
   byId('zone-effect').hidden = !selected;
   byId('zone-delete').hidden = !selected;
+  byId('zone-plug').hidden = !selected;
+  if (!selected) byId('plug-panel').hidden = true;
+  else if (!byId('plug-panel').hidden) fillPlugPanel();
+  if (selected) byId('zone-plug-label').textContent = selected.plug && Lab.plugs.isSetUp(selected.plug) ? 'Smart plug: set' : 'Smart plug';
   byId('cam-trigger').hidden = editing;
   byId('cam-trigger').classList.toggle('active', cameraTrigger);
   if (selected) byId('zone-effect-label').textContent = 'Effect: ' + selected.effect;
@@ -253,6 +346,7 @@ function refreshUi() {
 }
 
 function keyPressed() {
+  if (document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
   if (key === 'e' || key === 'E') setEditing(!editing);
   else if ((keyCode === DELETE || keyCode === BACKSPACE) && selected) deleteSelected();
   else if (key === 't' || key === 'T') cycleEffect();

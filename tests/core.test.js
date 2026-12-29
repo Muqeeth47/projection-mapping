@@ -77,9 +77,23 @@ for (const proj of window.LAB_PROJECTS) {
   assert(window.LAB_GROUPS[proj.group], proj.href + ' has a known group');
 }
 // no module keeps a private tracker, camera or audio context
+assert(fs.readFileSync(path.join(rootDir, 'wall-mapper.html'), 'utf8').includes('src="core/lab-plugs.js"'), 'Wall Mapper loads the plug helper');
 for (const file of fs.readdirSync(path.join(rootDir, 'modules'))) {
   const src = fs.readFileSync(path.join(rootDir, 'modules', file), 'utf8');
   assert(!/new Hands\(|new Camera\(|getUserMedia|new \(?window\.AudioContext|new AudioContext/.test(src), file + ' goes through the shared engine');
 }
+
+// --- smart plugs: the address each kind of plug is called on
+const plugs = require('../core/lab-plugs.js');
+assert.strictEqual(plugs.urlFor({ kind: 'shelly1', host: '192.168.1.40' }, 'on'), 'http://192.168.1.40/relay/0?turn=on');
+assert.strictEqual(plugs.urlFor({ kind: 'shelly1', host: 'http://192.168.1.40/' }, 'toggle'), 'http://192.168.1.40/relay/0?turn=toggle');
+assert.strictEqual(plugs.urlFor({ kind: 'shelly2', host: 'plug.local:8080' }, 'off'), 'http://plug.local:8080/rpc/Switch.Set?id=0&on=false');
+assert.strictEqual(plugs.urlFor({ kind: 'shelly2', host: '10.0.0.5' }, 'toggle'), 'http://10.0.0.5/rpc/Switch.Toggle?id=0');
+assert.strictEqual(plugs.urlFor({ kind: 'tasmota', host: '10.0.0.6' }, 'on'), 'http://10.0.0.6/cm?cmnd=Power%20On');
+assert.strictEqual(plugs.urlFor({ kind: 'custom', onUrl: 'http://hub.local/on', offUrl: 'http://hub.local/off' }, 'off'), 'http://hub.local/off');
+assert.strictEqual(plugs.urlFor({ kind: 'custom', onUrl: 'javascript:alert(1)', offUrl: 'http://hub.local/off' }, 'on'), null, 'only web addresses are accepted');
+assert.strictEqual(plugs.urlFor({ kind: 'shelly1', host: '' }, 'on'), null, 'no address, no call');
+assert.strictEqual(plugs.isSetUp({ kind: 'custom', onUrl: 'http://a/on', offUrl: '' }), false, 'a custom plug needs both addresses');
+assert.strictEqual(plugs.isSetUp({ kind: 'tasmota', host: '10.0.0.6' }), true);
 
 console.log('core tests passed');

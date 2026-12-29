@@ -45,4 +45,4 @@ Sticky Jumper (real sticky notes as platforms), Koi Pond, Sand Fall, Marble Run 
 - **Person-in-outline trigger** (his #5): Pose Lock covers it with hands. A whole-body version still needs a body or silhouette detector; MediaPipe Pose would do, at the cost of a second model.
 - **Live portal** (his #10): Camera Portal shows the feed inside portals. Still open: tying a portal to an outline from Wall Mapper, registered to the wall.
 - **Shadow mirrors** (his favourite shadow mode): project a mirrored copy of the real shadow's silhouette.
-- **Real-world outputs:** a zone trigger could call a smart plug's local HTTP API.
+- **Real-world outputs:** built. An outline in Wall Mapper can switch a smart plug over its local web address (`core/lab-plugs.js`). Still open: lights with colour (Hue, WLED).
