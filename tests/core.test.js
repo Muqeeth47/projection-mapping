@@ -56,4 +56,30 @@ assert.strictEqual(math.hull([{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 1, y: 1 }, { 
 assert(math.pointInPoly(1, 1, [{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 2, y: 2 }, { x: 0, y: 2 }]), 'point in square');
 assert(Math.abs(math.closestOnSegment(1, 5, 0, 0, 2, 0).d - 5) < 1e-9, 'distance to segment');
 
+// --- wiring: every project in the registry has its page and script, loaded the way the engine needs
+const fs = require('fs'), path = require('path');
+const rootDir = path.join(__dirname, '..');
+global.window = {};
+require('../core/projects.js');
+const CORE = ['core/lab-math.js', 'core/lab-sound.js', 'core/lab-core.js', 'core/lab-fx.js'];
+assert(window.LAB_PROJECTS.length >= 26, 'registry lists every project');
+for (const proj of window.LAB_PROJECTS) {
+  const pagePath = path.join(rootDir, proj.href);
+  assert(fs.existsSync(pagePath), proj.href + ' exists');
+  const html = fs.readFileSync(pagePath, 'utf8');
+  const name = proj.href.replace('.html', '');
+  assert(fs.existsSync(path.join(rootDir, 'modules', name + '.js')), 'modules/' + name + '.js exists');
+  const order = CORE.concat(['modules/' + name + '.js']).map(src => html.indexOf('src="' + src + '"'));
+  assert(order.every(i => i >= 0), proj.href + ' loads the four core scripts and its module');
+  assert(order.every((v, i) => i === 0 || v > order[i - 1]), proj.href + ' loads them in order');
+  assert(html.includes('data-lab'), proj.href + ' has the shared toolbar');
+  assert(!/lucide@latest|@mediapipe\/hands\/|camera_utils/.test(html), proj.href + ' uses pinned libraries and no private camera');
+  assert(window.LAB_GROUPS[proj.group], proj.href + ' has a known group');
+}
+// no module keeps a private tracker, camera or audio context
+for (const file of fs.readdirSync(path.join(rootDir, 'modules'))) {
+  const src = fs.readFileSync(path.join(rootDir, 'modules', file), 'utf8');
+  assert(!/new Hands\(|new Camera\(|getUserMedia|new \(?window\.AudioContext|new AudioContext/.test(src), file + ' goes through the shared engine');
+}
+
 console.log('core tests passed');

@@ -2,7 +2,7 @@
 
 What every module does and how it works. For the folder layout, the shared engine and how to add a module, read [ARCHITECTURE.md](ARCHITECTURE.md). For what inspired the lab, read [RESEARCH.md](RESEARCH.md). The user-facing guide is `manual.html`.
 
-Twenty-four modules plus a projector setup tool, all client-side. Hand tracking is **Google MediaPipe Hands**; sound is synthesised with the **Web Audio API**. Inspired by the interactive projection mapping builds of **@buildwbrendan**.
+Twenty-six modules plus a projector setup tool, all client-side. Hand tracking is **Google MediaPipe Hands**; sound is synthesised with the **Web Audio API**. Inspired by the interactive projection mapping builds of **@buildwbrendan**.
 
 ---
 
@@ -14,13 +14,12 @@ Twenty-four modules plus a projector setup tool, all client-side. Hand tracking 
 - The hero holds a small physics toy (balls you swat with the cursor) as a taste of the real thing.
 - Links to `manual.html` (main action) and `projector-setup.html`.
 
-## Shared engine (`core/lab-core.js`)
+## Shared engine (`core/`)
 
-Used by modules 15 to 24, Koi Pond, Wall Weather (module 9) and Fireplace (module 10), and the setup page. Camera picker, wireless phone camera, mirror or projector mapping, gestures, mouse fallback, sound, and the toolbar extras. Details in ARCHITECTURE.md. The other modules numbered 1 to 14 predate it and carry their own MediaPipe setup (mirror mode only).
+Every module uses it. `lab-math.js` (homography, geometry, pixel helpers), `lab-sound.js` (the synth), `lab-core.js` (camera picker, wireless phone camera, mirror or projector mapping, gestures, mouse fallback, toolbar extras, frame-rate meter) and `lab-fx.js` (offscreen layers, sprites, seeded random, particle pools). Details in ARCHITECTURE.md.
 
 ### CDN stack
-- `p5.js 1.9.4`, `@mediapipe/hands`, `Lucide` icons, Google Fonts (Fredoka, Familjen Grotesk)
-- `@mediapipe/camera_utils` in modules 1 to 14 only
+- `p5.js 1.9.4`, `@mediapipe/hands@0.4.1675469240`, `lucide@1.96.0`, Google Fonts (Fredoka, Familjen Grotesk). Versions are pinned so an upstream release cannot change the site.
 - `PeerJS` and `qrcode-generator`, loaded on demand for the phone camera
 
 ---
@@ -28,160 +27,79 @@ Used by modules 15 to 24, Koi Pond, Wall Weather (module 9) and Fireplace (modul
 ## 🏓 1. Module: Ping Pong (AR Hand Keep-Up)
 **Route / File:** [`ping-pong.html`](../ping-pong.html) • [`modules/ping-pong.js`](../modules/ping-pong.js)
 
-### How AI Detects the Hands:
-- **Model / Tool:** **Google MediaPipe Hands** (`@mediapipe/hands` v0.4 via WebAssembly SIMD & WebGL).
-- **Landmark Mesh:** Tracks 21 3D joints per hand across palm, knuckles, and all 5 fingertips.
-- **Hitbox Math:** Euclidean distance calculation $\sqrt{(x_1 - x_2)^2 + (y_1 - y_2)^2} < r_{\text{ball}} + r_{\text{node}}$ checked on all 21 keypoints.
-- **Two-Hand Smash:** Detects proximity between both hands ($|y_1 - y_2| < 80\text{px} \land |x_1 - x_2| < 200\text{px}$) for $+135\%$ velocity boost.
-- **Audio:** Web Audio API synthesizer with harmonic chord progressions on 5-hit streaks.
+- **Play:** keep the ball in the air. Any of the 21 points of a hand bats it; both palms close together is a smash. The mouse is one round bat.
+- **Start:** pinch, click or Space. Enter pauses (P belongs to the engine). 1, 2, 3 pick Easy, Medium, Hard; changing level restarts, because ball size and gravity belong to the level.
+- **Field:** the game still runs in its original 640 x 480 units, scaled to fill the window, so speeds and radii are unchanged.
+- Power-ups, streaks and the shield are as before. Score, best and shield state show in the hint bar and on the canvas.
 
 ---
 
 ## 🖊️ 2. Module: Smart Wall Neon Marker & Giant Pen Tracker
-**Route / File:** [`neon-marker.html`](../neon-marker.html)/Downloads/Code/pingpong/neon-marker.html) • [`modules/neon-marker.js`](../modules/neon-marker.js)/Downloads/Code/pingpong/neon-marker.js) • [`phone.html`](../phone.html)/Downloads/Code/pingpong/phone.html)
+**Route / File:** [`neon-marker.html`](../neon-marker.html) • [`modules/neon-marker.js`](../modules/neon-marker.js)
 
-### How the Model / Vision Pipeline Detects the 17cm Giant Pen:
-
-```
-[ Physical 17cm Pen (Baby Blue Cap / Tip) ]
-                       │ (Webcam / USB-C Phone Stream)
-                       ▼
-       [ 1. Color Segmentation & Centroid Finder ]
-          - RGB Euclidean & HSV Distance Matching
-          - Locates Tip (X, Y) Centroid & Pixel Mass Area
-                       │
-                       ▼
-       [ 2. Hover vs. Touch Proximity Detection ]
-          - Hovering (Low Mass/Dispersed): Renders glowing laser guide cursor
-          - Touching (High Mass / Contact): Emits neon crayon drawing stroke
-                       │
-                       ▼
-       [ 3. 4-Point Homography Warp Matrix (H) ]
-          - Maps Camera Angle -> TV/Projector Screen Space
-                       │
-                       ▼
-       [ 4. Glowing Neon Crayon Drawing Canvas ]
-```
-
-### Open Source Tools & Repositories for Giant Pen / Stylus Tracking:
-
-1. **OpenCV.js / WebGL Color & Contour Segmentation** *(Current lightweight & zero-latency implementation)*:
-   - Tracks the distinctive **Baby Blue (or wrapped neon cap)** color of the 17cm Hauser container pen.
-   - Extracts bounding circle centroid $(x, y)$ and contour area at 60 FPS directly in the browser with 0ms neural inference lag.
-
-2. **MediaPipe Objectron / 3D Bounding Box**:
-   - Google's open-source 3D object detection pipeline for cylindrical everyday objects (pens, bottles, cups) estimating 6-DOF orientation in space.
-
-3. **YOLOv8-Nano / YOLOv11 Web (ONNX.js / TensorFlow.js)**:
-   - High-speed neural object detection model trained to detect bounding boxes of pens/markers in hand.
-
-4. **WebRTC Local Video Ingestion**:
-   - Connects Phone Camera via native USB-C webcam mode or wireless local WebRTC stream ([`phone.html`](../phone.html)/Downloads/Code/pingpong/phone.html)).
-
-### Screen Perspective Calibration:
-- **Homography Matrix ($H$)**: Solves an $8 \times 8$ Direct Linear Transform (DLT) matrix from 4 tapped screen corners:
-  $$u = \frac{h_{00}x + h_{01}y + h_{02}}{h_{20}x + h_{21}y + 1}, \quad v = \frac{h_{10}x + h_{11}y + h_{12}}{h_{20}x + h_{21}y + 1}$$
-- Allows the camera to be positioned at any angle (beside the TV or on a tripod) while strokes align with sub-pixel precision.
+- **Draw:** point one finger and the fingertip draws. Holding a pen (other fingers out), the tip is projected 1.65 finger-lengths past the index finger and draws while pinched. With the mouse, hold and drag. Two hands can draw at once.
+- **Glow without `shadowBlur`:** each line is two faint wide passes, the colour tube and a white core. Finished lines are painted once into an offscreen layer; the eraser cuts them out of that layer.
+- **Controls:** five colours (1 to 5), eraser (E), clear (C), brush thickness slider.
+- The module's old private four-corner calibration is gone: the engine's projector calibration replaces it.
 
 ---
 
 ## 👤 3. Module: Shadow Play (Hand Shadow Physics)
 **Route / File:** [`shadow-play.html`](../shadow-play.html) • [`modules/shadow-play.js`](../modules/shadow-play.js)
 
-Inspired by @buildwbrendan's "Shadows" series. Your hand's shadow becomes a solid object that pushes physics objects around the screen.
-
-### How It Works:
-- **Hand Shadow Extraction:** Builds a convex hull polygon from all 21 MediaPipe hand landmarks using Andrew's monotone chain algorithm.
-- **Physics Engine:** Custom 2D physics with gravity, wall/floor bounce, air friction, and rotation (for boxes).
-- **Hand-Object Collision:** Point-in-polygon (ray casting) for boxes, polygon-circle overlap for balls. Objects are pushed away from palm center with velocity transfer from hand movement.
-- **Object-to-Object Collision:** Elastic collision resolution between all physics objects. Overlap is resolved by separating objects along the collision normal. Spark particles spawn when collision speed exceeds threshold.
-- **Object Spawning:** Boxes (with rotation) and balls, spawned in batches of 12, max 60 objects on screen.
-- **Spark Effects:** 4 particles per high-speed collision with randomized velocity, color decay, and short lifespan.
-- **Audio:** Collision sounds with frequency mapped to distance from palm center.
+- **Hand as a solid:** the convex hull of each hand (`hand.hull`) pushes boxes and balls away from the palm and passes on the hand's speed.
+- **Mouse:** the ring round the pointer pushes; a click drops one shape.
+- **Keys:** B boxes, N balls, X mix, C clear, G gravity. Sparks are capped at 200. Physics is per frame.
 
 ---
 
 ## 🌀 4. Module: Portal (Pinch-to-Open Portals)
 **Route / File:** [`portal.html`](../portal.html) • [`modules/portal.js`](../modules/portal.js)
 
-Inspired by @buildwbrendan's "How I Built a Portal." Pinch your fingers to tear open glowing portals on your wall that reveal other worlds.
-
-### How It Works:
-- **Pinch Gesture Detection:** Monitors thumb tip (landmark 4) to index tip (landmark 8) Euclidean distance. When < 50px → pinch detected → opens/closes portal at hand position.
-- **Portal Rendering:** Wobbling ring with multiple glow layers, animated open/close radius transition. Max 3 simultaneous portals.
-- **Inner Scenes:** 4 procedural worlds visible "through" the portal via clipped circle rendering:
-  - **Starfield:** Nebula gradient + parallax stars
-  - **Deep Ocean:** Sine waves + animated fish
-  - **Inferno:** Fire particles rising with random flicker
-  - **Matrix:** Falling katakana characters (green rain)
-- **Swirl Particles:** Spiral inward toward portal center for a vortex effect.
-- **Ambient Interaction:** Background particles get gravitationally pulled toward open portals. Ripple effects when hand is near.
-- **Audio:** Portal open/close sweep sound (frequency ramp 200→600 Hz or 600→200 Hz).
+- **Pinch** on empty wall opens a portal at the pinch point (three at most; the oldest goes). Pinch a portal to close it. A palm near a portal ripples it.
+- **Worlds:** W steps through them; 1, 2, 3 pick the ring colour; C closes all.
+- The ring glow is a pre-rendered sprite.
 
 ---
 
 ## 🧱 5. Module: Brick Breaker (Hand-Controlled Paddle)
 **Route / File:** [`brick-breaker.html`](../brick-breaker.html) • [`modules/brick-breaker.js`](../modules/brick-breaker.js)
 
-Classic brick breaker where your hand is the paddle. Inspired by @buildwbrendan's projection mapping game.
-
-### How It Works:
-- **Hand Tracking Paddle:** Palm center (landmark 9, mirrored) controls paddle X; paddle Y follows hand Y (constrained to bottom half). Smooth movement via `lerp(0.3)`.
-- **Ball Physics:** Wall/ceiling bounce, paddle deflection angle based on hit offset from paddle center. Speed increases per level.
-- **Brick Grid:** 5+ rows × 10 columns. Top rows have 2+ HP (level 3+ top row has 3 HP). Crack indicator on damaged bricks.
-- **Power-Ups:** 15% random drop chance on brick break — Wide Paddle, Slow Ball, +1 Life. Fall with gravity.
-- **Progressive Difficulty:** More rows per level, paddle shrinks, ball speeds up.
-- **Particles:** Burst on brick break, trail on paddle hit.
-- **Mouse Fallback:** When no hands detected, mouse controls the paddle.
+- **Paddle:** follows the palm sideways, and vertically in the lower half. With the mouse it follows the cursor on the bottom line.
+- **Pinch or Space** goes to the next level after a clear and restarts after game over. Enter pauses, R starts a new game.
+- Bricks glow with a wider faint outline, the ball with a sprite. Score, level, lives and bricks left sit in the hint bar and on the canvas.
 
 ---
 
 ## 💡 6. Module: Light Switch (Flick the Light)
 **Route / File:** [`light-switch.html`](../light-switch.html) • [`modules/light-switch.js`](../modules/light-switch.js)
 
-Inspired by @buildwbrendan's "How I Made a Light Switch." A virtual light switch on your wall that you flick with a swipe gesture to turn the room lights on/off.
-
-### How It Works:
-- **Swipe/Flick Detection:** Tracks index finger tip (landmark 8) Y-position history over 8 frames. When near the switch plate (< 120px) and a fast vertical swipe is detected (speed > 0.3 px/ms, displacement > 30px), the switch flicks.
-  - Swipe up → lights ON
-  - Swipe down → lights OFF
-- **Room Scene Rendering:** Entire room transitions between dark and lit states via animated `lightBrightness` (0→1). Three scenes: Bedroom (bed, nightstand, lamp, window with moonlight), Hallway (door, picture frame, coat hooks), Studio (desk, monitor, shelves).
-- **Ceiling Light:** Cone of light from a ceiling fixture with animated glow.
-- **Dust Particles:** Floating particles visible only when light is on (brightness > 0.3).
-- **Switch Plate:** Animated toggle with grip lines, ON/OFF labels, highlight ring when hand is near.
-- **Audio:** Mechanical click (square wave frequency sweep) + electrical hum (120 Hz sine) on turn-on.
-- **Mouse Fallback:** Click the switch plate to toggle.
+- **Flick** a fingertip fast up or down across the projected switch, or pinch it, and the room's lights go on or off (500 ms cooldown per hand). Space or S also toggles.
+- **Rooms:** bedroom, hallway, studio (1 to 3). The lit room fades to black at the edges for the projector.
 
 ---
 
 ## 🥁 7. Module: Hand Drums (Virtual Beat Pad)
 **Route / File:** [`hand-drums.html`](../hand-drums.html) • [`modules/hand-drums.js`](../modules/hand-drums.js)
 
-### How AI Detects Drum Hits:
-- **Model / Tool:** **Google MediaPipe Hands** — tracks all 5 fingertips per hand (landmarks 4, 8, 12, 16, 20).
-- **Hit Detection:** Each fingertip is checked against a grid of rectangular drum pads. When a fingertip enters a pad's bounding box and wasn't inside it the previous frame, a hit fires. State tracking per-finger prevents rapid re-triggers.
-- **10-Finger Polyphony:** Both hands tracked simultaneously = up to 10 independent triggers.
-- **Sound Synthesis:** All percussion sounds are synthesized in real-time using **Web Audio API** — no sample files:
-  - **Classic Kit:** Kick (sine sweep 150→40 Hz), Snare (noise burst + triangle), Hi-Hat (bandpass filtered noise), Tom (sine sweep 200→80 Hz), Crash (wide noise + high shelf), Clap (stacked noise bursts), Rim (short square pulse), Cowbell (dual square oscillators).
-  - **Electronic Kit:** Bass (sub-sine), Snap (short click), Tick (tiny impulse), Zap (fast frequency sweep), Bleep (sine + vibrato), Buzz (sawtooth), Pop (resonant sine), Chirp (fast rising sweep), Drop (slow falling sweep).
-  - **Lo-Fi Kit:** Thud (filtered sine), Brush (gentle noise), Tap (soft click), Knock (wood-like filtered square), Shaker (modulated noise), Click (tiny impulse), Bump (low sine burst), Swish (swept noise), Ping (high damped sine).
-- **Visual Feedback:** Glow border + scale pulse on hit, 12-particle burst from hit point, expanding ripple ring.
-- **Layouts:** 3×3 (default), 2×4+1, 4×2+1 grid arrangements. Pads recompute positions on resize.
-- **Keyboard Fallback:** Keys 1-9 trigger pads directly. Mouse/touch click also supported.
+- **Ten fingertips:** each fingertip (`pts[4, 8, 12, 16, 20]` of two hands) plays a pad when it crosses into it, with a 0.1 s cooldown per fingertip. Click a pad with the mouse, or press 1 to 9.
+- **Three kits** (classic, electronic, lo-fi), all built from `Lab.sound.tone` and `Lab.sound.noise`. Two pad layouts.
 
 ---
 
 ## 🪟 8. Module: Virtual Window (Scenic Views with Curtains)
 **Route / File:** [`virtual-window.html`](../virtual-window.html) • [`modules/virtual-window.js`](../modules/virtual-window.js)
 
-Inspired by @buildwbrendan's projection window. A window frame on your wall reveals dynamic outdoor scenes you can cycle through.
+A framed window in a dark wall, with curtains, looking out on one of four views.
 
-### How It Works:
-- **Window Frame:** Rendered with cross dividers, sill, and animated curtains with fold details.
-- **4 Scenes:** Rain City (buildings with lit windows, diagonal raindrops, glass streaks), Beach (sunset gradient, sun, waves, palm trees, birds), Space (nebula clouds, twinkling stars, shooting stars, earth arc), Snow (hills, snow-covered trees, drifting snowflakes).
-- **Hand Interaction:** Wipe the glass in rain scene, swipe left/right to change scene, pinch to toggle curtains.
-- **Audio:** Transition sound on scene change, curtain rustle on toggle.
-- **Keyboard:** 1-4 for scenes, C for curtains.
+- **Parallax:** each view is four layers painted once, wider than the pane. They slide by different amounts as the hands (the viewer) move: the far layer follows you, the layer just outside the glass barely moves. This is what makes it read as a window.
+- **Rain city:** the pane is misted. A hand wipes it clear; drops run down the glass and cut trails; the mist creeps back. The mist is a half-size canvas, erased with `destination-out` and topped up twice a second.
+- **Beach:** sunset, glints on the water, three lines of surf with a surf sound that follows them, gulls that keep clear of a hand.
+- **Space:** nebula, ringed planet, twinkling stars. Pinch in the sky for a shooting star.
+- **Snow:** mountains, pines, a cabin with a firelit window, three depths of flakes. Frost grows in from the pane's edges and melts under a hand.
+- **Curtains:** pinch the cloth or its leading edge and drag; C or the button toggles. The cloth is one pre-rendered strip squeezed sideways, so its folds bunch as it gathers. Closed curtains dim the room light and muffle the sound.
+- **Room light:** the wall and frame exist twice, dark and lit by the current view; the lit one is blended in by how open the curtains are.
+- **Change view:** fast sideways swipe (real hands), 1 to 4, arrow keys or the toolbar.
 
 ---
 
@@ -222,61 +140,34 @@ A brick fireplace with a fire you tend by hand. Runs on the shared engine, so it
 ## 📚 11. Module: Projected Shelf (Interactive Physics Shelf)
 **Route / File:** [`projected-shelf.html`](../projected-shelf.html) • [`modules/projected-shelf.js`](../modules/projected-shelf.js)
 
-Project shelves onto your wall and interact with objects using hand gestures.
-
-### How It Works:
-- **Shelves:** 4 shelves with 12 physics objects (books, trophies, plants, picture frames, clock, vases).
-- **Physics Engine:** Gravity, friction, bounce, object-to-object collision resolution.
-- **Hand Interaction:** Pinch to grab objects, drag them around, throw with velocity transfer. Objects land on shelves realistically.
-- **Visual Styles:** 3 themes (Modern, Rustic, Neon) changing shelf and object appearance.
-- **Audio:** Thud on landing, clink on object collision, whoosh on throw.
+- **Pinch** within 80 px of a thing picks up the nearest; moving carries it; letting go drops or throws it with the hand's velocity. Only the hand that grabbed a thing moves it.
+- **Styles:** modern, rustic, neon (1 to 3). R puts everything back.
 
 ---
 
 ## 🎨 12. Module: Wall Graffiti (Spray Paint Your Wall)
 **Route / File:** [`wall-graffiti.html`](../wall-graffiti.html) • [`modules/wall-graffiti.js`](../modules/wall-graffiti.js)
 
-Spray paint graffiti onto a procedural brick wall using hand gestures.
-
-### How It Works:
-- **Brick Wall:** Procedurally generated brick texture fills the canvas.
-- **Fist Detection:** Fingertips below MCPs = fist = spray mode. Gaussian spray spread pattern.
-- **Paint Drips:** Heavy spray areas accumulate drips that run downward.
-- **Shake Detection:** X-direction velocity reversals trigger color switch with rattle sound.
-- **Stencils:** 4 stencil shapes (star, circle, arrow, heart) that can be placed on the wall.
-- **Offscreen Buffer:** Paint layer rendered to separate graphics buffer for clean compositing.
-- **Audio:** Spray hiss while painting, rattle sound on shake.
+- **Spray:** a closed hand (`hand.extended === 0`) sprays at the index fingertip; an open hand only aims. Shake the can side to side to rattle it. With the mouse, hold the button.
+- **Controls:** five colours (1 to 5), three sizes (6, 7, 8), stencils (T), clean wall (C).
+- The brick wall is a seeded texture painted once, fading to black at the edges. Spray sound is `Lab.sound.hiss`.
 
 ---
 
 ## 🧗 13. Module: Climbing Wall (Virtual Rock Climbing)
 **Route / File:** [`climbing-wall.html`](../climbing-wall.html) • [`modules/climbing-wall.js`](../modules/climbing-wall.js)
 
-A virtual climbing wall projected onto your wall with procedurally generated routes.
-
-### How It Works:
-- **Route Generation:** Procedural algorithm creates routes with 12 (Easy), 16 (Medium), or 20 (Hard) holds.
-- **Hold Types:** 3 types — jug (large, easy grip), crimp (small, precise), sloper (angled, tricky).
-- **Sequential Grab:** Holds must be grabbed in order. Next 3 holds pulse to guide the climber.
-- **Timer:** Tracks ascent time from first grab to route completion.
-- **Celebration:** Particle burst and fanfare audio on completion.
-- **Pre-rendered Texture:** Wall texture computed once to a graphics buffer for performance.
+- **Climb:** any hand point touching one of the next three holds grabs it. Routes are generated fresh; difficulty 1 to 3, N for a new route, T for the timer.
+- With the mouse, hold the button on a hold.
 
 ---
 
 ## 🌊 14. Module: Reactive Wallpaper (Living Hand-Reactive Patterns)
 **Route / File:** [`reactive-wallpaper.html`](../reactive-wallpaper.html) • [`modules/reactive-wallpaper.js`](../modules/reactive-wallpaper.js)
 
-Generative art patterns that react to your hand movements, projected as living wallpaper.
-
-### How It Works:
-- **4 Patterns:** Sine Waves (flowing wave field), Geometric (hexagonal tessellation), Organic (Perlin noise blobs), Galaxy (spiral particle system).
-- **HSB Color Mode:** All patterns use HSB for smooth hue cycling.
-- **Hand Distortion:** Open palm creates ripple effects, fist compresses the pattern around your hand.
-- **Speed Toggle:** Switch between normal and fast pattern speeds.
-- **Audio:** Ambient drone oscillator that shifts with pattern changes.
-
----
+- **Four patterns** (waves, geometric, organic, galaxy; 1 to 4). Each hand bends the pattern around its palm: an open hand pushes one way, a closed hand or pinch the other, and faster moves dent more.
+- S cycles speed. Organic uses larger tiles when `Lab.perf.quality` drops.
+- The drone is an oscillator on the engine's audio context, so it obeys the mute button.
 
 ## 15. Module: Sticky Jumper (real notes as platforms)
 **Route / File:** [`sticky-jumper.html`](../sticky-jumper.html) • [`modules/sticky-jumper.js`](../modules/sticky-jumper.js)
@@ -309,7 +200,9 @@ A projected character, Pip, walks and hops across platforms. The platforms are r
 
 - **Pinch and move** draws a ramp (a polyline). Pinching a bell or the spout drags it instead. A fist rubs out ramps under it.
 - **Physics:** circle against segment using the closest point, three sub-steps per frame against tunnelling, low restitution so marbles roll. Marbles also collide with each other, with bells, and with an open hand that passes on its velocity.
-- **Sound:** a hard hit plucks a pentatonic note; shorter ramps are higher. Bells ring their own note.
+- **Look:** a felt pegboard painted once; glass marble sprites that turn as they roll; brass bell sprites; everything throws a soft shadow down and to the right; struck ramps glow; sparks on hard hits.
+- **Pools:** 48 marbles and 60 sparks, fixed. Nothing is allocated while it runs.
+- **Sound:** a hard hit plucks a pentatonic note with a knock under it; shorter ramps are higher. Bells ring their own note. Marbles click on each other, and a rolling hiss follows the fastest rolling marble.
 
 ## 19. Module: Blob Bop
 **Route / File:** [`blob-bop.html`](../blob-bop.html) • [`modules/blob-bop.js`](../modules/blob-bop.js)
@@ -357,6 +250,28 @@ Outlines drawn around real objects on the wall, stored in `localStorage` (`lab.z
 - **State machine:** sit, stalk, chase, wiggle, pounce, proud, walk to bed, sleep.
 - The dot follows the index fingertip, or a real laser pointer: the brightest pixels of a 160×90 frame count as the dot only if they form one compact spot.
 - With outlines saved, the cat walks to the top of the nearest one to sleep.
+
+## 25. Module: Pose Lock
+**Route / File:** [`pose-lock.html`](../pose-lock.html) • [`modules/pose-lock.js`](../modules/pose-lock.js)
+
+After Brendan's body-in-outline trigger, done with hands so it needs no body tracker.
+
+- Outlines appear on the wall, each asking for a hand shape: open, fist or pinch. Hold every outline at once for 0.55 s and the round locks in.
+- The bright part of each ring is the time left. Rounds shorten as the streak grows (5 s down to 1.8 s). A miss resets the streak, not the score.
+- Two outlines per round once two real hands have been seen; one outline, open or pinch only, with the mouse.
+- Best score is kept in `localStorage` (`lab.poselock.best`).
+
+## 26. Module: Camera Portal
+**Route / File:** [`camera-portal.html`](../camera-portal.html) • [`modules/camera-portal.js`](../modules/camera-portal.js)
+
+After Brendan's live camera portal.
+
+- The wall stays black. The camera picture shows only inside round portals: one follows each open hand, and a pinch pins one to the wall (four at most). Pinch a pinned portal to close it.
+- **Feed:** each frame the camera is copied once into a 480 x 270 canvas. A portal is that canvas drawn full-screen through a circular clip.
+- **Echo:** every third feed goes into a ring of 30 canvases; Echo shows the oldest, about a second and a half ago.
+- **Negative and Heat** use the canvas `filter` property. Browsers without it show the plain picture.
+- With no camera there is a moving test picture, so everything can be tried with the mouse.
+- In projector mode the picture is not registered to the wall; pointed at its own projection it makes a hall-of-mirrors loop.
 
 ## Tool: Projector Setup
 **Route / File:** [`projector-setup.html`](../projector-setup.html) • [`modules/projector-setup.js`](../modules/projector-setup.js)

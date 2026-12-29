@@ -12,14 +12,17 @@ Hand Play Lab is a static site. There is no build step and no server code: every
   phone.html          opened on a phone to turn it into the wireless camera
   ping-pong.html, koi-pond.html, ...   module pages
 core/
-  lab-core.js         the shared engine (camera, tracking, mapping, gestures, sound, controls)
+  lab-math.js         pure maths and pixel helpers (homography, hull, blobs); runs in Node for tests
+  lab-sound.js        the Web Audio synth: tone, noise, hiss
+  lab-core.js         the engine: camera, tracking, mapping, gestures, mouse fallback, controls
+  lab-fx.js           drawing helpers: offscreen layers, sprites, seeded random, particle pools
   lab-zones.js        outlines around real wall objects, shared between modules
   lab-chrome.css      design tokens + the light toolbar, camera panel and hint bar
   projects.js         the project registry the hub renders from
 modules/
   <name>.js           one script per module, named after its page
 tests/
-  core.test.js        node tests for the math and vision helpers
+  core.test.js        node tests for the maths, the vision helpers and the site's wiring
 docs/
   ARCHITECTURE.md     this file
   context.md          what every module does and how
@@ -86,7 +89,7 @@ Lab.zones.collideCircle(ball, w, h)     // pushes a circle out, returns the surf
 Lab.zones.motion()                      // per-zone change in the camera image since last call
 ```
 
-Because outlines are placed by eye on the projected picture, they work without calibration. Only `motion()` needs the camera mapping. A page that uses them loads `core/lab-zones.js` after `core/lab-core.js`.
+Because outlines are placed by eye on the projected picture, they work without calibration. Only `motion()` needs the camera mapping. A page that uses them loads `core/lab-zones.js` after the core scripts.
 
 ## The core API
 
@@ -107,6 +110,8 @@ Lab.grabFrame(w, h)               // ImageData of the camera, for your own visio
 Lab.camToScreen(nx, ny)           // map any camera point the same way hands are mapped
 Lab.math.*   Lab.vision.*         // homography, hull, segments, blobs, HSV
 Lab.sound.tone() .noise() .hiss() // small Web Audio synth
+Lab.fx.offscreen() .rng() .radialSprite() .edgeShade() .pool() .scaled()
+Lab.perf.fps, Lab.perf.quality    // measured frame rate; 0.4 to 1 detail level
 ```
 
 The mouse fallback produces a hand-shaped ring of points with `pinch` on mouse down, so every module is usable without a camera.
@@ -119,11 +124,22 @@ The mouse fallback produces a hand-shaped ring of points with `pinch` on mouse d
 4. Add one entry to `core/projects.js`. The hub picks it up.
 5. Describe it in `docs/context.md`.
 
-The core adds the Camera, sound, fullscreen, hide and home buttons to the toolbar by itself, and handles the `F`, `H` and `M` keys.
+The core adds the Camera, sound, fullscreen, hide and home buttons to the toolbar by itself, and handles the `F`, `H`, `M` and `P` keys. A module must not bind those.
 
-## Two generations of modules
+A page loads the core as four plain scripts, in this order: `lab-math.js`, `lab-sound.js`, `lab-core.js`, `lab-fx.js` (then `lab-zones.js` if it uses outlines), then its module. They are classic scripts, not ES modules, on purpose: module scripts run after classic ones, and p5 global mode needs `setup` and `draw` to be globals.
 
-The ten newest modules, Fireplace, Wall Weather and the setup page use `core/lab-core.js`, so they get the camera picker, the phone link and projector calibration. The twelve other older modules still carry their own copy of the MediaPipe setup and always run in mirror mode. They share the visual chrome through `core/lab-chrome.css`. Porting one means replacing its `initMediaPipe` and landmark mirroring with `Lab.start()` / `Lab.update()`.
+## Frame rate and detail
+
+Press `P` on any module page for a small meter: frames drawn per second, hand reads per second, and the detail level. The core measures the gap between `Lab.update()` calls. If the rate stays under 50 for a second and a half, `Lab.perf.quality` drops a step (down to 0.4); after six smooth seconds it climbs back. Modules use it through `Lab.fx.scaled(n)` for particle counts and by skipping optional layers. Gaps over 250 ms are ignored, so a background tab does not lower the detail.
+
+## Drawing budget
+
+The hand tracker shares the machine, so module drawing stays cheap:
+
+- Paint anything static once into `Lab.fx.offscreen()` canvases in `setup()` and on resize, and stamp it with one `drawImage`.
+- No `shadowBlur` in the frame loop. Glows are `Lab.fx.radialSprite()` images drawn with `globalCompositeOperation = 'lighter'`, or extra faint wide strokes.
+- Particles live in fixed pools (`Lab.fx.pool`), about 120 at most. No `new` and no `splice` per frame.
+- `pixelDensity(1)`, and bright scenes fade to black at the edges (`Lab.fx.edgeShade`), because a projector throws whatever is not black.
 
 ## Design rules for pages
 
@@ -134,9 +150,9 @@ Tokens live at the top of `core/lab-chrome.css`: one ink colour, one paper colou
 | Library | Licence | Used for |
 | --- | --- | --- |
 | p5.js 1.9.4 | LGPL-2.1 | canvas drawing loop |
-| MediaPipe Hands | Apache-2.0 | hand landmarks |
+| MediaPipe Hands 0.4.1675469240 | Apache-2.0 | hand landmarks |
 | PeerJS 1.5.4 | MIT | phone camera link (loaded only when chosen) |
 | qrcode-generator 1.4.4 | MIT | pairing QR code (loaded only when chosen) |
-| Lucide | ISC | icons |
+| Lucide 1.96.0 | ISC | icons |
 
 All are loaded from public CDNs at run time; none are vendored.
